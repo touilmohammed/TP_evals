@@ -10,7 +10,8 @@ public record LlmJudgeOptions(
     bool JsonMode = true,
     int MaxAttempts = 4,
     int MinIntervalMs = 0,
-    int MaxContextCharsPerChunk = 2000);
+    int MaxContextCharsPerChunk = 2000,
+    int MaxOutputTokens = 2000); // large : un modèle qui raisonne y consomme aussi sa réflexion
 
 /// <summary>
 /// Juge LLM (tâche B4) : envoie la grille et le cas à un IChatClient, lit la note en JSON.
@@ -46,7 +47,7 @@ public sealed class LlmJudge : IJudge
         var chatOptions = new ChatOptions
         {
             Temperature = (float)_options.Temperature,
-            MaxOutputTokens = 400,
+            MaxOutputTokens = _options.MaxOutputTokens,
             ResponseFormat = _options.JsonMode ? ChatResponseFormat.Json : null,
         };
 
@@ -62,6 +63,10 @@ public sealed class LlmJudge : IJudge
             catch (JudgeFormatException ex)
             {
                 last = ex; // le modèle a mal formaté : on redemande
+            }
+            catch (Exception ex) when (IsInvalidJsonRejection(ex))
+            {
+                last = new JudgeFormatException("JSON invalide, refusé par le fournisseur du juge (json_validate_failed)");
             }
             catch (Exception ex) when (StatusOf(ex) is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
@@ -122,6 +127,11 @@ public sealed class LlmJudge : IJudge
         HttpRequestException hre => hre.StatusCode,
         _ => ex.InnerException is { } inner ? StatusOf(inner) : null,
     };
+
+    // Groq vérifie lui-même le JSON et renvoie une erreur 400 au lieu de la réponse mal formée.
+    private static bool IsInvalidJsonRejection(Exception ex) =>
+        StatusOf(ex) is HttpStatusCode.BadRequest
+        && ex.Message.Contains("json_validate_failed", StringComparison.Ordinal);
 
     private static bool IsTransient(Exception ex) =>
         StatusOf(ex) is >= HttpStatusCode.InternalServerError

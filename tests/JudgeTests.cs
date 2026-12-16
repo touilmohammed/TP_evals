@@ -77,6 +77,28 @@ public class JudgeTests
     }
 
     [Fact]
+    public async Task EvaluateAsync_redemande_si_le_fournisseur_refuse_le_JSON()
+    {
+        var chat = new ScriptedChatClient(
+            () => throw new HttpRequestException("invalid_request_error: json_validate_failed", null, HttpStatusCode.BadRequest),
+            () => "{\"score\": 2, \"justification\": \"ok\"}");
+        var judge = new LlmJudge(chat, "test", "GRILLE", delay: NoDelay);
+
+        Assert.Equal(2, (await judge.EvaluateAsync(Input)).Score);
+        Assert.Equal(2, chat.Calls);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_ne_reessaie_pas_une_autre_erreur_400()
+    {
+        var chat = new ScriptedChatClient(() => throw new HttpRequestException("modèle inconnu", null, HttpStatusCode.BadRequest));
+        var judge = new LlmJudge(chat, "test", "GRILLE", delay: NoDelay);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => judge.EvaluateAsync(Input));
+        Assert.Equal(1, chat.Calls);
+    }
+
+    [Fact]
     public async Task EvaluateAsync_attend_et_reessaie_sur_limite_de_debit()
     {
         var waits = new List<TimeSpan>();
