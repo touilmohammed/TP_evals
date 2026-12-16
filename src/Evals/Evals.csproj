@@ -2,10 +2,29 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
+    <!--
+      INTÉGRATION (tâche A11) : décommenter la ligne suivante pour brancher le vrai
+      RagAssistant et l'OllamaEmbedder de A (voir Composition.cs).
+      Avant l'intégration, Evals ne connaît que les contrats de Core.
+    -->
+    <!-- <ProjectReference Include="..\Pipeline\Pipeline.csproj" /> -->
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Accès au juge (Groq, OpenRouter ou Ollama : tous exposent l'API compatible OpenAI) -->
+    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.1" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
+    <!-- Configuration : appsettings.json + variables d'environnement -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <!-- Traces vers Phoenix (OTLP) -->
+    <PackageReference Include="OpenTelemetry" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+  </ItemGroup>
 
 </Project>
