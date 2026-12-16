@@ -10,7 +10,7 @@ Application console qui lit `golden.json`, interroge un `IAssistant`, applique �
   - une clé OpenRouter gratuite dans `OPENROUTER_API_KEY`,
   - à défaut, Ollama lancé localement avec `qwen2.5:3b` (repli automatique, moins fiable, signalé dans les rapports) ;
 - pour la métrique cosinus et le vrai assistant : Ollama avec `bge-m3` et `qwen2.5:3b`, puis l'intégration avec le projet `Pipeline` (voir plus bas) ;
-- pour les traces (facultatif) : Phoenix lancé **avant** le runner, avec `docker run -p 6006:6006 -p 4317:4317 arizephoenix/phoenix:latest`.
+- pour les traces (facultatif) : Phoenix lancé **avant** le runner, avec `docker run -d --name phoenix -e PHOENIX_ENABLE_AUTH=false -p 6006:6006 -p 4317:4317 arizephoenix/phoenix:latest`. Les versions récentes de Phoenix activent l'authentification par défaut : sans `PHOENIX_ENABLE_AUTH=false`, elles refusent les traces envoyées sans clé, et l'interface reste vide sans message d'erreur côté runner. Les traces arrivent dans le projet `tp-evals` sur http://localhost:6006.
 
 La clé peut aussi être placée dans un fichier `.env` à la racine (`GROQ_API_KEY=...`), ignoré par Git. Elle n'est jamais commitée.
 
@@ -79,7 +79,7 @@ Toutes les comparaisons textuelles ignorent la casse, les accents, les apostroph
 | Clé | Défaut | Rôle |
 |---|---|---|
 | `Judge:Provider` | `auto` | `auto` = Groq si `GROQ_API_KEY`, sinon OpenRouter si `OPENROUTER_API_KEY`, sinon Ollama local ; ou `groq`, `openrouter`, `ollama`, `none` |
-| `Judge:Groq:Model` | `llama-3.3-70b-versatile` | jamais en dur dans le code : l'offre gratuite peut retirer un modèle |
+| `Judge:Groq:Model` | `openai/gpt-oss-120b` | jamais en dur dans le code : l'offre gratuite retire des modèles (`llama-3.3-70b-versatile`, prévu au départ, ne l'est plus) |
 | `Judge:Passes` | `5` | passages du juge par réponse ; la note retenue est la moyenne |
 | `Judge:Temperature` | `0` | |
 | `Judge:JsonMode` | `true` | demande une sortie JSON au fournisseur ; à passer à `false` si un modèle gratuit répond « 400 » à `response_format` (la note reste extraite du texte) |
