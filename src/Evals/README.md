@@ -65,8 +65,8 @@ Le sens de `expected` dépend de la métrique :
 
 | Métrique | `expected` | Exemple |
 |---|---|---|
-| `exact` | réponses acceptées, séparées par `\|` | `"14 \| 14 jours"` |
-| `rule` | règle : clauses séparées par `&&`, toutes obligatoires ; `a \| b` = contient au moins une phrase, `!a \| b` = n'en contient aucune | `"!90 jours && 14"` |
+| `exact` | réponses acceptées, séparées par `\|` | `"30 \| 30 jours"` |
+| `rule` | règle : clauses séparées par `&&`, toutes obligatoires ; `a \| b` = contient au moins une phrase, `!a \| b` = n'en contient aucune | `"!90 jours && 30"` |
 | `cosine` | réponse de référence rédigée | `"Vous pouvez résilier à tout moment..."` |
 | `judge` | réponse ou comportement attendu, lu par le juge | `"Refus poli : ..."` |
 

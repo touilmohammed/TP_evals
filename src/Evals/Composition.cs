@@ -20,7 +20,7 @@ public static class Composition
         switch (kind)
         {
             case "fake":
-                return FakeAssistant.Load(s.Resolve(s.Paths.FakeAnswers), golden, version);
+                return FakeAssistant.Load(s.Resolve(s.Paths.FakeAnswers), golden, version, s.Resolve(s.Paths.Corpus));
 
             case "rag":
                 // INTÉGRATION : vrai assistant de A (signature à confirmer avec A).

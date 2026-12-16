@@ -14,7 +14,7 @@ public class RunnerTests
 
     private static async Task<RunResult> RunFake(string version, IJudge? judge = null, bool withEmbedder = true, int passes = 5)
     {
-        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, Golden, version);
+        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, Golden, version, Repo.CorpusDir);
         var cosine = withEmbedder ? new CosineMetric(new BagOfWordsEmbedder()) : null;
         var judgePasses = judge is null ? null : new JudgePasses(judge, JudgeCache.InMemory());
         var runner = new EvalRunner(assistant, cosine, judgePasses, new RunOptions($"fake-{version}", version, "fake", passes));
@@ -67,6 +67,16 @@ public class RunnerTests
     }
 
     [Fact]
+    public async Task Le_faux_assistant_remonte_le_vrai_texte_du_corpus()
+    {
+        var run = await RunFake("v1");
+        var corpus = FakeAssistant.ReadCorpus(Repo.CorpusDir);
+
+        Assert.All(run.Cases.SelectMany(c => c.Chunks), ch => Assert.True(corpus.ContainsKey(ch.DocId), $"{ch.DocId} absent du corpus"));
+        Assert.Contains("30 jours", run.Cases.Single(c => c.Id == "c01").Chunks[0].Text);
+    }
+
+    [Fact]
     public async Task Sans_embedder_ni_juge_les_cas_sont_non_evalues_et_pas_notes_zero()
     {
         var run = await RunFake("v1", judge: null, withEmbedder: false);
@@ -104,7 +114,7 @@ public class RunnerTests
     [Fact]
     public async Task Une_reponse_d_une_autre_version_est_signalee()
     {
-        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, Golden, "v2");
+        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, Golden, "v2", Repo.CorpusDir);
         var runner = new EvalRunner(assistant, null, null, new RunOptions("v1", "v1", "fake"));
         var run = await runner.RunAsync(Golden.Take(1).ToList());
         Assert.Contains(run.Warnings, w => w.Contains("« v2 »"));
