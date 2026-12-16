@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.Extensions.AI;
@@ -40,7 +41,13 @@ public static class JudgeFactory
         }
 
         var client = new OpenAIClient(new ApiKeyCredential(apiKey),
-            new OpenAIClientOptions { Endpoint = new Uri(p.Url), NetworkTimeout = TimeSpan.FromMinutes(5) });
+            new OpenAIClientOptions
+            {
+                Endpoint = new Uri(p.Url),
+                NetworkTimeout = TimeSpan.FromMinutes(5),
+                // Pas de réessai caché : le SDK attendrait en silence le délai demandé par le fournisseur.
+                RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+            });
 
         IChatClient chat = client.GetChatClient(p.Model).AsIChatClient()
             .AsBuilder()
@@ -51,7 +58,8 @@ public static class JudgeFactory
         var id = $"{provider}/{p.Model}@t{t.ToString(CultureInfo.InvariantCulture)}";
         var prompt = await File.ReadAllTextAsync(s.Resolve(s.Paths.JudgePrompt));
         var judge = new LlmJudge(chat, id, prompt,
-            new LlmJudgeOptions(t, s.Judge.JsonMode, Math.Max(1, s.Judge.MaxAttempts), p.MinIntervalMs));
+            new LlmJudgeOptions(t, s.Judge.JsonMode, Math.Max(1, s.Judge.MaxAttempts), p.MinIntervalMs),
+            log: Console.Error.WriteLine);
 
         var note = provider == "ollama" && requested == "auto"
             ? " (REPLI LOCAL : aucune clé API trouvée ; juge moins fiable, à signaler dans le rapport)"

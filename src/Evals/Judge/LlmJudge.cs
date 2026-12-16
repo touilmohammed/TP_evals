@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.AI;
@@ -23,18 +24,20 @@ public sealed class LlmJudge : IJudge
     private readonly string _systemPrompt;
     private readonly LlmJudgeOptions _options;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly Action<string> _log;
     private DateTime _lastCall = DateTime.MinValue;
 
     public string Id { get; }
 
     public LlmJudge(IChatClient chat, string id, string systemPrompt, LlmJudgeOptions? options = null,
-                    Func<TimeSpan, CancellationToken, Task>? delay = null)
+                    Func<TimeSpan, CancellationToken, Task>? delay = null, Action<string>? log = null)
     {
         _chat = chat;
         Id = id;
         _systemPrompt = systemPrompt;
         _options = options ?? new LlmJudgeOptions();
         _delay = delay ?? Task.Delay;
+        _log = log ?? (_ => { });
     }
 
     public async Task<JudgeVerdict> EvaluateAsync(JudgeInput input, CancellationToken ct = default)
@@ -76,8 +79,13 @@ public sealed class LlmJudge : IJudge
             {
                 last = ex;
                 if (attempt == _options.MaxAttempts) break;
-                // Attente croissante : 10 s, 20 s, 40 s... (le SDK a déjà réessayé quelques fois)
-                await _delay(TimeSpan.FromSeconds(Math.Min(120, 10 * Math.Pow(2, attempt - 1))), ct);
+                // Délai demandé par le fournisseur, sinon attente croissante : 10 s, 20 s, 40 s...
+                var wait = RetryAfter(ex) ?? TimeSpan.FromSeconds(Math.Min(120, 10 * Math.Pow(2, attempt - 1)));
+                if (wait > MaxWait)
+                    throw new JudgeUnavailableException(
+                        $"le fournisseur du juge demande d'attendre {wait.TotalMinutes:0} min ({OneLine(ex.Message)}). Les notes déjà obtenues sont en cache, relancez plus tard.", ex);
+                _log($"  juge : {Describe(ex)}, nouvel essai dans {wait.TotalSeconds:0} s");
+                await _delay(wait, ct);
             }
         }
 
@@ -127,6 +135,19 @@ public sealed class LlmJudge : IJudge
         HttpRequestException hre => hre.StatusCode,
         _ => ex.InnerException is { } inner ? StatusOf(inner) : null,
     };
+
+    /// <summary>Au-delà, on arrête le juge au lieu de bloquer le run (quota journalier épuisé, par exemple).</summary>
+    private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(2);
+
+    /// <summary>En-tête HTTP « retry-after », en secondes.</summary>
+    private static TimeSpan? RetryAfter(Exception ex) =>
+        ex is ClientResultException cre
+        && cre.GetRawResponse()?.Headers.TryGetValue("retry-after", out var value) == true
+        && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            ? TimeSpan.FromSeconds(Math.Max(1, seconds))
+            : null;
+
+    private static string OneLine(string message) => message.ReplaceLineEndings(" ");
 
     // Groq vérifie lui-même le JSON et renvoie une erreur 400 au lieu de la réponse mal formée.
     private static bool IsInvalidJsonRejection(Exception ex) =>
