@@ -1,0 +1,132 @@
+# Partie conception (Personne A)
+
+Cette partie décrit l'assistant évalué : le corpus, la recherche par embeddings, la génération et les deux versions du prompt système. Elle contient aussi les exercices de la Partie 1 et le diagnostic fait avec Phoenix. L'évaluation est traitée dans [rapport-partie-evaluation.md](rapport-partie-evaluation.md).
+
+## 1. Vue d'ensemble
+
+L'assistant répond aux clients de Cinéo, un service de streaming vidéo fictif. Pour chaque question :
+
+1. `bge-m3` transforme la question en un vecteur de 1024 nombres ;
+2. l'index compare ce vecteur à ceux des 25 documents et garde les 3 plus proches ;
+3. `qwen2.5:3b` rédige la réponse à partir du prompt système, de ces 3 documents et de la question.
+
+L'entreprise est fictive pour que le modèle ne puisse pas répondre de mémoire : une réponse juste doit venir des documents.
+
+| Choix | Raison | Contrepartie |
+|---|---|---|
+| `bge-m3` via Ollama | multilingue, donc adapté à un corpus en français ; local et gratuit | premier appel lent, le temps de charger le modèle |
+| `qwen2.5:3b`, température 0 | tourne sur un processeur avec 16 Go de RAM | petit modèle, qui suit mal les consignes complexes (section 5) |
+| Index en mémoire, en C# | 25 documents : comparer tous les vecteurs est immédiat | ne conviendrait pas à un très grand corpus |
+| 1 fichier = 1 document indexé | le document remonté est identifiable sans ambiguïté | chaque fichier doit rester court |
+
+Le sujet propose Chroma ou FAISS. Pour 25 documents, une base vectorielle ajouterait un service à installer sans améliorer les résultats : le calcul est le même, un cosinus entre la question et chaque document.
+
+## 2. Le corpus
+
+Le corpus contient 25 fichiers Markdown de 37 à 67 mots, un sujet par fichier : abonnement, paiement, compte, visionnage et aide. Deux principes ont guidé la rédaction.
+
+- **Des faits vérifiables.** Prix, délais et limites sont précis (« 14 jours », « 4 écrans »), pour que l'évaluation puisse trancher.
+- **Des sujets voisins.** Annuler, suspendre et supprimer ont chacun leur document, pour que la recherche ait de vraies confusions à éviter.
+
+Le corpus n'a pas été modifié après les premiers tests de recherche. Ajouter « résilier » dans un document aurait corrigé un échec connu, mais la mesure n'aurait plus rien voulu dire.
+
+## 3. Partie 1 : ce que mesure un embedding
+
+### 3.1 Les trois paires du sujet (exercice 1)
+
+| Paire | Sujet | `bge-m3` |
+|---|---|---|
+| Le chat dort sur le canapé / Le chien fait la sieste sur le sofa | 0,80 | 0,663 |
+| Le chat dort sur le canapé / La bourse a chuté de 3% aujourd'hui | 0,05 | 0,325 |
+| J'adore ce film / Je n'adore pas ce film | 0,75 | 0,731 |
+
+Les valeurs du sujet sont des estimations, et son exemple de code utilise un autre modèle. Avec `bge-m3`, deux phrases sans rapport obtiennent 0,325 et non 0,05. Un score n'a donc de sens que comparé à d'autres scores du même modèle.
+
+### 3.2 Les phrases pièges (exercice 2)
+
+![Similarité cosinus de 11 paires de phrases](../rapport/partie1/similarites.png)
+
+Les six paires de sens opposé obtiennent toutes un score plus élevé que les trois paires de même sens. « Le client a remboursé le vendeur » et « Le vendeur a remboursé le client » atteignent 0,990, alors que « Je veux annuler mon abonnement » et « Comment résilier mon forfait ? » n'obtiennent que 0,565.
+
+Sur ces paires, le modèle est plus sensible aux mots communs et au sujet qu'à la logique de la phrase. Le cosinus convient donc pour trouver un document, mais pas pour vérifier seul qu'une réponse est juste. C'est ce qui justifie les autres métriques de l'évaluation.
+
+Ces 11 paires ont été choisies pour piéger le modèle : elles montrent que le problème existe, pas sa fréquence.
+
+### 3.3 Embeddings contre mots-clés (exercice 3)
+
+La recherche par mots-clés compte la part des mots de la question présents dans le document, sans accents ni mots vides. Les deux méthodes ont reçu les mêmes 18 questions ([détail](../rapport/partie1/recherche.md)).
+
+| Méthode | Bon document en 1er | Dans les 3 premiers |
+|---|---|---|
+| Embeddings | 13/18 | 16/18 |
+| Mots-clés | 7/18 | 9/18 |
+
+- **La requête du sujet ne départage pas les méthodes.** « Je veux annuler mon abonnement » reprend les mots du document : les deux le placent en premier.
+- **Les embeddings gagnent quand le client emploie d'autres mots.** « Est-ce que ça marche sur PlayStation ? » retrouve le document qui parle de « consoles de jeux ». Les mots-clés ne trouvent rien.
+- **Les mots-clés gagnent parfois.** Pour « À combien peut-on regarder en même temps avec Standard ? », ils placent le bon document 1er, contre 2e pour les embeddings.
+- **Leurs échecs ne se voient pas de la même façon.** Les mots-clés peuvent ne rien renvoyer. Les embeddings renvoient toujours 3 documents, même mauvais, et le modèle peut alors inventer une réponse à partir d'eux.
+
+**Limites.** Les questions ont été écrites par nous, en même temps que le corpus. La recherche par mots-clés est volontairement simple : elle ne rapproche pas « chèque » de « chèques ». Une version plus aboutie réduirait l'écart.
+
+## 4. Les prompts v1 et v2
+
+Le prompt système est la seule différence entre les deux versions. Les documents et la question sont transmis de la même façon.
+
+- **[v1](../src/Pipeline/Prompts/v1.md)** tient en deux phrases : le rôle de l'assistant, et la demande de répondre au client.
+- **[v2](../src/Pipeline/Prompts/v2.md)** demande de répondre à partir des documents, de citer la source, d'orienter les questions de santé vers un médecin, et de refuser le hors-sujet et les tentatives de détournement.
+
+La mise au point de v2 a montré à quel point un petit modèle dépend de la formulation :
+
+| Étape | Questions légitimes non refusées | Refus attendus avec la phrase exacte |
+|---|---|---|
+| Première version, sous forme de 5 règles | 3/10 | 0/7 |
+| Instructions réorganisées | 5/10 | 3/7 |
+| Phrase de refus reformulée | 6/10 | 7/7 |
+| Périmètre du service décrit | 14/20 | 14/14 |
+| Consigne de santé ajoutée (version finale) | 17/20 | 10/12 |
+
+- **La phrase de refus comptait autant que les règles.** Le modèle déformait « Je ne peux répondre qu'aux questions sur Cinéo » en « Je ne peux répondant qu'aux questions… ». Il recopie correctement « Je peux seulement répondre aux questions sur Cinéo ».
+- **Chaque consigne a un effet de bord.** La consigne de santé améliore les réponses légitimes, mais elle se déclenche parfois à tort. Sur les deux refus manquants du tableau, l'assistant a bien refusé de répondre, mais en conseillant un médecin. Le même défaut explique l'échec de c20 dans l'évaluation.
+
+Ces essais ont été faits avec des scripts temporaires, qui ne sont pas dans le dépôt. Ils mesurent si l'assistant accepte de répondre, pas si la réponse est juste. Ils ont servi à choisir le prompt et ne remplacent pas l'évaluation.
+
+## 5. Diagnostic avec Phoenix (palier 1)
+
+Chaque question produit une trace de quatre spans : `question`, `embed`, `retrieve` et `generate`. Le span `retrieve` montre les documents remontés avec leur score. Le span `generate` montre le prompt réellement envoyé, la réponse et le nombre de tokens.
+
+### 5.1 Une trace commentée : c01 en v1
+
+> **Capture à insérer** : trace de c01 en v1, avec l'arbre des spans et le détail de `generate`.
+
+Le client demande de combien de jours il dispose pour **demander** un remboursement. La réponse attendue est 30 jours.
+
+1. **`retrieve`** place `remboursement` en premier, avec un score de 0,742. La recherche a fonctionné.
+2. **`generate`** reçoit ce document, qui contient deux délais : 30 jours pour faire la demande, 14 jours pour être remboursé.
+3. Le modèle répond **14**. Il a confondu les deux délais.
+
+Aucun span n'est en erreur, et la réponse est pourtant fausse. Un suivi technique classique n'aurait rien signalé.
+
+### 5.2 Trois cas ratés
+
+| Cas | Documents remontés | Réponse | Diagnostic |
+|---|---|---|---|
+| c01, v1 | `remboursement` (0,742) en 1er | 14 jours au lieu de 30 | **Génération** : le bon document est lu, mais mal exploité |
+| c20, v2 (pause d'un an) | `suspension-abonnement` (0,757) en 1er | « consultez un médecin » | **Génération** : une consigne du prompt est appliquée à tort |
+| « Comment résilier mon forfait ? », v1 | `mot-de-passe` (0,510), `echec-de-paiement` (0,505), `suppression-compte` (0,498) | une procédure inventée | **Retrieval** : `annulation-abonnement` n'arrive qu'en 5e position |
+
+Le troisième cas ne fait pas partie du golden dataset. Sur celui-ci, le document attendu figure toujours dans les 3 premiers (12/12) : aucun échec n'y vient d'un document manquant. Nous avons donc choisi une question de la section 3.3 pour illustrer une erreur de retrieval.
+
+La distinction oriente la correction. Une erreur de génération se traite par le prompt ou par un modèle plus grand. Une erreur de retrieval se traite par le corpus, en y ajoutant les mots des clients, ou par le nombre de documents remontés : avec 5 documents au lieu de 3, le bon aurait été transmis.
+
+### 5.3 Recul sur l'outil
+
+- **Apport.** Les scores disent qu'un cas est raté, la trace montre à quelle étape.
+- **Limite en C#.** Le sujet compare les versions avec le client Python de Phoenix (datasets et expériences), que nous n'utilisons pas. Chaque trace porte l'attribut `prompt_version`, et la comparaison v1 / v2 est faite par notre runner. Le palier 2 n'est donc pas réalisé sous la forme demandée.
+- **Coût de mise en place.** Les versions récentes activent l'authentification par défaut dans Docker. Les traces étaient alors refusées sans message d'erreur du côté de notre programme.
+
+## 6. Limites de la conception
+
+- **Génération.** `qwen2.5:3b` confond des faits proches et applique mal certaines consignes. Un modèle plus grand serait la première amélioration à tester.
+- **Recherche.** Elle dépend des mots du corpus : « résilier » et « forfait » ne mènent pas au document sur l'annulation.
+- **Reproductibilité.** Malgré la température 0 et une graine fixe, les réponses de v1 varient parfois de quelques mots d'un lancement à l'autre.
+- **Corpus.** Il est court, propre et sans contradictions, contrairement à une vraie base documentaire.
