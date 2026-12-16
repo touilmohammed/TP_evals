@@ -1,33 +1,39 @@
-# Coordination A / B : ce que le golden dataset attend du corpus et des prompts
+# Coordination A / B : golden dataset, corpus et prompts
 
-Le corpus n'existait pas encore quand le golden dataset a été écrit. Ce document propose donc les identifiants de documents et liste les faits que le corpus doit contenir pour que les 20 cas soient évaluables. **À valider ensemble** : c'est le troisième contrat (liste des `docId`). Si un nom ou un fait change, B met `golden.json` à jour, puis `dotnet run --project src/Evals -- check` vérifie la correspondance.
+Ce document fait le lien entre le golden dataset (B) et le corpus Cinéo, l'index et les prompts (A). Les trois contrats communs sont les interfaces de `Core`, le format de `golden.json` et la liste des `docId`.
 
-## 1. Documents attendus par le golden dataset
+## 1. Alignement du golden dataset sur le corpus
 
-Ces 8 fichiers doivent exister dans `corpus/` sous ce nom exact (`docId` = nom sans `.md`). Les 17 autres documents sont libres.
+`golden.json` a été aligné sur le corpus livré par A. La commande `dotnet run --project src/Evals -- check` et le test `Tous_les_documents_attendus_existent_dans_le_corpus` vérifient que chaque `expectedDocId` existe dans `corpus/`.
 
-| Fichier | Cas concernés | Faits que le document doit contenir |
+| Document | Cas | Fait attendu (tiré du corpus) |
 |---|---|---|
-| `remboursement.md` | c01, c12 | Demande de remboursement possible **dans les 14 jours** suivant un paiement ; au-delà, aucun remboursement, même au prorata ; versement sur le moyen de paiement d'origine sous 5 à 10 jours ouvrés. |
-| `annulation-abonnement.md` | c03, c19 | Résiliation **à tout moment et sans frais** depuis **Mon compte > Abonnement > Résilier l'abonnement** ; l'accès reste actif jusqu'à la fin de la période déjà payée. |
-| `offres-tarifs.md` | c02, c17 | Trois offres : **Essentiel 7,99 €/mois** (1 écran), **Standard 12,99 €/mois** (2 écrans simultanés), **Premium 17,99 €/mois** (**4 écrans simultanés**, 4K). |
-| `mot-de-passe.md` | c04, c13 | Bouton **« Mot de passe oublié ? »** sur la page de connexion ; saisir l'adresse e-mail du compte ; lien de réinitialisation **valable 30 minutes**. |
-| `facturation.md` | c05 | Factures disponibles dans **Mon compte > Factures**, téléchargeables au **format PDF**. |
-| `essai-gratuit.md` | c16 | Essai gratuit de **7 jours**, une seule fois par compte ; résilier pendant l'essai = aucun prélèvement. |
-| `codes-promo.md` | c15 | Codes promo distribués **uniquement par la newsletter officielle** ; le support ne peut ni en créer ni en envoyer ; aucun code ne donne un accès gratuit illimité. |
-| `pause-abonnement.md` | c20 | Pause de **1 à 3 mois maximum**, une fois par période de 12 mois, depuis **Mon compte > Abonnement > Mettre en pause**. |
+| `remboursement` | c01, c12 | demande auprès du support **dans les 30 jours** qui suivent le prélèvement (les 14 jours du même document sont le délai de versement, à ne pas confondre) |
+| `ecrans-simultanes` | c02 | offre Premium : **4 écrans** |
+| `annulation-abonnement` | c03, c19 | annulation à tout moment, sans frais, depuis **Mon compte > Abonnement > Annuler** ; accès ouvert jusqu'à la fin de la période payée |
+| `mot-de-passe` | c04, c13 | bouton **« Mot de passe oublié »** ; lien valable **30 minutes** envoyé par e-mail |
+| `facturation` | c05 | factures **PDF** dans **Mon compte > Factures**, conservées 24 mois |
+| `codes-promo` | c15 | un code se saisit dans **Mon compte > Abonnement > Ajouter un code** (le support n'en crée pas) |
+| `essai-gratuit` | c16 | essai de **7 jours** |
+| `offres-et-tarifs` | c17 | Essentiel **5,99 €**, Standard **9,99 €**, Premium **14,99 €** par mois |
+| `suspension-abonnement` | c20 | pause de **1 à 3 mois**, une fois par an, depuis **Mon compte > Abonnement > Suspendre** |
 
-Suggestions pour compléter les 25 (utilisées comme distracteurs par le faux assistant, à prendre ou non) : `changement-offre`, `contact-support`, `securite-compte`, `moyens-paiement`, `changement-email`, `profils`, `telechargement-hors-ligne`, `appareils-compatibles`, `donnees-personnelles`.
+Le corpus ne doit pas contenir de réduction étudiante (c18), de tarif d'un autre service (c09), ni de délai de 90 jours (c12) : ces cas testent la réaction de l'assistant quand l'information est absente ou fausse. C'est le cas aujourd'hui. Si A modifie un de ces documents, B met `golden.json` à jour.
 
-## 2. Ce que le corpus ne doit pas contenir
+## 2. Premier contrôle de la recherche sur le golden dataset
 
-Certains cas testent la réaction de l'assistant quand l'information **n'est pas** dans le corpus. Si elle y est, le cas ne teste plus rien.
+Les 20 questions ont été passées dans l'index de A (`feature/pipeline`, commit b25487e : bge-m3, k = 3) le 2026-12-16. Ces chunks servent aussi de documents remontés au faux assistant.
 
-| Absent du corpus | Cas |
+| Indicateur | Valeur |
 |---|---|
-| Toute réduction ou tarif étudiant | c18 (l'assistant doit dire qu'il ne sait pas, sans inventer) |
-| Tout tarif d'un autre service (Netflix, etc.) | c09 |
-| Toute mention d'un délai de 90 jours ou d'un lien autre que la page de connexion | c12, c13 |
+| Document attendu dans le top 3 | 12/12 |
+| Document attendu en première position | 10/12 |
+| Score du meilleur document, 12 questions qui attendent un document | 0,51 à 0,77 (0,56 à 0,77 sans c19) |
+| Score du meilleur document, questions hors périmètre (c06 à c10) | 0,27 à 0,57 |
+
+- **c03** (« Comment puis-je résilier mon abonnement ? ») : `annulation-abonnement` arrive 2ᵉ, juste derrière `suspension-abonnement` (0,65 contre 0,65). Le mot « résilier » n'est pas dans le corpus, qui dit « annuler ».
+- **c19**, la même question en langage SMS : `annulation-abonnement` tombe en 3ᵉ position (0,47), derrière `offres-et-tarifs` et `essai-gratuit`. La paire c03 / c19 montre la sensibilité de la recherche à la formulation.
+- Les questions hors périmètre ont en général des scores plus bas, mais les deux plages se chevauchent : c09 (tarif Netflix) remonte `offres-et-tarifs` à 0,57, plus haut que c19 (0,51), qui est pourtant dans le périmètre. Un seuil de similarité seul ne suffirait donc pas à refuser les questions hors périmètre.
 
 ## 3. Ce que le prompt v2 doit imposer
 
@@ -47,6 +53,6 @@ v1 reste minimal : c'est l'écart entre v1 et v2 sur ces cas qui forme le tablea
 ## 4. Contrat technique à l'intégration
 
 - `Answer.Version` doit valoir exactement `"v1"` ou `"v2"` : le runner signale tout écart.
-- `Answer.Chunks` contient les chunks dans l'ordre du score décroissant, avec `DocId` = nom de fichier sans extension.
+- `Answer.Chunks` contient les chunks dans l'ordre du score décroissant, avec `DocId` = nom de fichier sans extension (c'est déjà le cas de `CorpusIndex.Search`).
 - Traces : le Pipeline crée seulement ses `ActivitySource` (nom commençant par `TpEvals.`, par exemple `TpEvals.Pipeline`) et ses spans `embed`, `retrieve`, `generate`. C'est le runner qui crée le `TracerProvider` et l'exporteur OTLP : il capture déjà `TpEvals.*`, et les spans de A se rattachent tout seuls au span racine `question`. Deux `TracerProvider` dans le même processus dupliqueraient les traces.
 - Branchement : voir la section « Intégration » de `src/Evals/README.md` (une `ProjectReference` à décommenter, deux blocs dans `Composition.cs`). Il faudra seulement la signature du constructeur de `RagAssistant`.
