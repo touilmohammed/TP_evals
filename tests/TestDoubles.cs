@@ -87,5 +87,6 @@ internal static class Repo
     public static string Root => EvalSettings.FindRepoRoot();
     public static string GoldenPath => Path.Combine(Root, "src", "Evals", "golden.json");
     public static string FakeAnswersPath => Path.Combine(Root, "src", "Evals", "fake-answers.json");
+    public static string CorpusDir => Path.Combine(Root, "corpus");
     public static string JudgePromptPath => Path.Combine(Root, "src", "Evals", "prompts", "judge.md");
 }

@@ -23,7 +23,7 @@ public class TelemetryTests
         ActivitySource.AddActivityListener(listener);
 
         var golden = GoldenDataset.Load(Repo.GoldenPath).Where(c => c.Id is "c01" or "c09").ToList();
-        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, golden, version);
+        var assistant = FakeAssistant.Load(Repo.FakeAnswersPath, golden, version, Repo.CorpusDir);
         var runner = new EvalRunner(assistant, null, new JudgePasses(new FixedJudge(4), JudgeCache.InMemory()),
             new RunOptions(version, version, "fake", JudgePasses: 2));
         await runner.RunAsync(golden);

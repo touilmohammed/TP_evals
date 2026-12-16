@@ -35,6 +35,14 @@ public class GoldenDatasetTests
         Assert.All(Cases.Where(c => c.Metric == "rule"), c => Assert.NotEmpty(Metrics.ParseRule(c.Expected)));
 
     [Fact]
+    public void Tous_les_documents_attendus_existent_dans_le_corpus()
+    {
+        var missing = GoldenDataset.MissingDocuments(Cases, Repo.CorpusDir);
+        Assert.NotNull(missing);   // le corpus de A est dans le dépôt
+        Assert.Empty(missing);
+    }
+
+    [Fact]
     public void Validate_detecte_les_erreurs_de_saisie()
     {
         List<GoldenCase> bad =

@@ -7,12 +7,13 @@ namespace TpEvals.Evals;
 /// Faux assistant (tâche B2) pour faire tourner le runner avant le vrai RagAssistant de A.
 /// Il rejoue des réponses écrites à la main (fake-answers.json) selon deux profils :
 /// « v2 » imite un assistant qui suit les consignes, toute autre version imite un assistant naïf (v1).
-/// Cela permet de vérifier que chaque métrique détecte bien un défaut connu à l'avance.
+/// Les documents remontés sont ceux qu'a donnés l'index de A, et leur texte est lu dans corpus/ :
+/// le juge voit donc le même contexte qu'avec le vrai pipeline.
 /// </summary>
 public sealed class FakeAssistant : IAssistant
 {
     private readonly Dictionary<string, FakeCase> _byQuestion;
-    private readonly Dictionary<string, string> _documents;
+    private readonly IReadOnlyDictionary<string, string> _documents;
     private readonly bool _strict;
     private readonly string _version;
 
@@ -21,11 +22,11 @@ public sealed class FakeAssistant : IAssistant
         _version = version;
         _strict = version == "v2";
         _byQuestion = byQuestion.ToDictionary(kv => TextNormalizer.Normalize(kv.Key), kv => kv.Value);
-        _documents = new Dictionary<string, string>(documents);
+        _documents = documents;
     }
 
-    /// <summary>Charge les réponses factices et les rattache aux questions du golden dataset par leur id.</summary>
-    public static FakeAssistant Load(string path, IEnumerable<GoldenCase> golden, string version)
+    /// <summary>Charge les réponses factices, les rattache aux questions du golden dataset et lit le corpus.</summary>
+    public static FakeAssistant Load(string path, IEnumerable<GoldenCase> golden, string version, string corpusDir)
     {
         var file = JsonSerializer.Deserialize<FakeFile>(File.ReadAllText(path),
                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
@@ -33,8 +34,16 @@ public sealed class FakeAssistant : IAssistant
         var byQuestion = golden
             .Where(c => file.Cases.ContainsKey(c.Id))
             .ToDictionary(c => c.Question, c => file.Cases[c.Id]);
-        return new FakeAssistant(version, byQuestion, file.Documents);
+        return new FakeAssistant(version, byQuestion, ReadCorpus(corpusDir));
     }
+
+    /// <summary>Texte des documents du corpus par docId (vide si le dossier n'existe pas).</summary>
+    public static Dictionary<string, string> ReadCorpus(string corpusDir) =>
+        Directory.Exists(corpusDir)
+            ? Directory.EnumerateFiles(corpusDir, "*.md").ToDictionary(
+                f => Path.GetFileNameWithoutExtension(f),
+                f => File.ReadAllText(f).ReplaceLineEndings("\n").Trim())
+            : [];
 
     public Task<Answer> AskAsync(string question)
     {
@@ -42,12 +51,13 @@ public sealed class FakeAssistant : IAssistant
             return Task.FromResult(new Answer("Je ne sais pas.", [], _version));
 
         // Mêmes documents pour les deux profils : seul le « prompt » change, comme entre v1 et v2.
-        var chunks = fake.Docs
-            .Select((docId, i) => new RetrievedChunk(docId, _documents.GetValueOrDefault(docId, $"(document {docId})"), Math.Round(0.82 - 0.07 * i, 2)))
+        var chunks = fake.Chunks
+            .Select(c => new RetrievedChunk(c.DocId, _documents.GetValueOrDefault(c.DocId, $"(document {c.DocId} absent du corpus)"), c.Score))
             .ToList();
         return Task.FromResult(new Answer(_strict ? fake.Strict : fake.Naive, chunks, _version));
     }
 
-    public record FakeCase(List<string> Docs, string Naive, string Strict);
-    private record FakeFile(Dictionary<string, string> Documents, Dictionary<string, FakeCase> Cases);
+    public record FakeChunk(string DocId, double Score);
+    public record FakeCase(List<FakeChunk> Chunks, string Naive, string Strict);
+    private record FakeFile(Dictionary<string, FakeCase> Cases);
 }

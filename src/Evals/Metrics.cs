@@ -31,7 +31,7 @@ public static class Metrics
     /// une clause est une liste de phrases séparées par « | » :
     ///   « a | b »  → la réponse contient au moins une des phrases ;
     ///   « !a | b » → la réponse ne contient aucune des phrases.
-    /// Exemple : « !90 jours &amp;&amp; 14 » = ne pas annoncer 90 jours ET donner le délai de 14.
+    /// Exemple : « !90 jours &amp;&amp; 30 » = ne pas annoncer 90 jours ET donner le vrai délai de 30.
     /// </summary>
     public static RuleResult Rule(string answer, string expression)
     {
