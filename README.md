@@ -95,6 +95,14 @@ docker run -d --name phoenix -p 127.0.0.1:6006:6006 -p 127.0.0.1:4317:4317 -e PH
 
 L'authentification est désactivée, donc Phoenix n'est ouvert qu'à la machine locale (`127.0.0.1`). Sans Phoenix, tout fonctionne normalement, mais aucune trace n'est conservée.
 
+Pour comparer v1 et v2 dans Phoenix à partir des résultats enregistrés (Ollama doit être lancé, aucune clé n'est nécessaire) :
+
+```bash
+dotnet run --project src/Evals -- phoenix v1 v2
+```
+
+La commande affiche le lien de la page de comparaison. Chaque lancement ajoute deux expériences au dataset `golden-cineo`.
+
 ## Organisation du dépôt
 
 | Dossier | Contenu |
@@ -106,5 +114,5 @@ L'authentification est désactivée, donc Phoenix n'est ouvert qu'à la machine 
 | `src/Evals/` | golden dataset, métriques, juge et runner |
 | `tests/` | tests xUnit |
 | `results/` | résultats officiels ; `results/fake/` sert à valider le runner |
-| `rapport/` | tableaux et graphique de la Partie 1 |
+| `rapport/` | tableaux et graphique de la Partie 1, captures de Phoenix |
 | `docs/` | les deux parties du rapport |

@@ -100,6 +100,8 @@ public sealed class TracingSettings
     public bool Enabled { get; set; } = true;
     public string OtlpEndpoint { get; set; } = "http://localhost:4317";
     public string ProjectName { get; set; } = "tp-evals";
+    /// <summary>Interface et API web de Phoenix (datasets et expériences).</summary>
+    public string PhoenixUrl { get; set; } = "http://localhost:6006";
 }
 
 public sealed class PathSettings

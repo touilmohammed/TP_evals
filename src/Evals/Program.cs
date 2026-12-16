@@ -9,6 +9,7 @@ using TpEvals.Evals.Runner;
 //   dotnet run --project src/Evals -- run --version v1 [--assistant fake|rag] [--passes 5] [--no-judge] [--no-trace] [--only c01,c02]
 //   dotnet run --project src/Evals -- compare v1 v2
 //   dotnet run --project src/Evals -- reliability v1 [--passes 5] [--temperature 0.7] [--all] [--no-trace]
+//   dotnet run --project src/Evals -- phoenix v1 v2
 
 Console.OutputEncoding = Encoding.UTF8;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -27,6 +28,7 @@ try
         "run" => await Commands.RunAsync(settings, cli, cts.Token),
         "compare" => Commands.Compare(settings, cli),
         "reliability" => await Commands.ReliabilityAsync(settings, cli, cts.Token),
+        "phoenix" => await Commands.PhoenixAsync(settings, cli, cts.Token),
         "help" or "--help" or "-h" => Cli.Usage(),
         _ => Cli.Usage($"commande inconnue « {cli.Command} »"),
     };
@@ -86,6 +88,7 @@ namespace TpEvals.Evals
                       --no-judge                ne pas appeler le juge
                       --no-trace                ne pas envoyer de traces à Phoenix
                   compare [A] [B]             tableau avant / après (défaut : v1 v2)
+                  phoenix [A] [B]             envoie deux runs enregistrés dans Phoenix, sous forme d'expériences (défaut : v1 v2)
                   reliability <label>         re-note les réponses d'un run pour mesurer la variance du juge (B6)
                       --passes N                nombre de passages (défaut 5)
                       --temperature T           température du juge (défaut : config)
@@ -214,6 +217,32 @@ namespace TpEvals.Evals
             Console.WriteLine(report);
             Console.WriteLine($"Écrit : {path}");
             return 0;
+        }
+
+        // -------------------------------------------------------------------- phoenix (palier 2)
+        public static async Task<int> PhoenixAsync(EvalSettings s, Cli cli, CancellationToken ct)
+        {
+            var labels = new[] { cli.Positional.ElementAtOrDefault(0) ?? "v1", cli.Positional.ElementAtOrDefault(1) ?? "v2" };
+            var runs = labels.Select(l => ResultFiles.ReadJson(ResultFiles.JsonPath(OutputDir(s, l), l))).ToList();
+            var embedder = Composition.CreateEmbedder(s) ?? throw new InvalidOperationException("embedder indisponible");
+
+            using var http = new HttpClient { BaseAddress = new Uri(s.Tracing.PhoenixUrl) };
+            var export = new PhoenixExport(http, new CosineMetric(embedder));
+            var datasetId = await export.UploadDatasetAsync(runs[0].Cases, ct);
+            var a = await export.UploadRunAsync(datasetId, runs[0], ct);
+            var b = await export.UploadRunAsync(datasetId, runs[1], ct);
+
+            Console.WriteLine($"| Évaluation | {a.Version} | {b.Version} |");
+            Console.WriteLine("|---|---|---|");
+            Console.WriteLine($"| reussite ({runs[0].Cases.Count} cas) | {a.PassRate:0.00} | {b.PassRate:0.00} |");
+            Console.WriteLine($"| cosinus ({a.Cosines.Count} cas à référence rédigée) | {a.Cosines.Values.Average():0.00} | {b.Cosines.Values.Average():0.00} |");
+            Console.WriteLine("\n| Cas | Métrique | Verdicts | Cosinus | |\n|---|---|---|---|---|");
+            foreach (var (c, d) in runs[0].Cases.Zip(runs[1].Cases).Where(p => PhoenixExport.HasTextReference(p.First)))
+                Console.WriteLine($"| {c.Id} | {c.Metric} | {Mark(c)} → {Mark(d)} | {a.Cosines[c.Id]:0.00} → {b.Cosines[d.Id]:0.00} | {b.Cosines[d.Id] - a.Cosines[c.Id]:+0.00;-0.00} |");
+            Console.WriteLine($"\nComparaison : {s.Tracing.PhoenixUrl}/datasets/{datasetId}/compare?experimentId={a.ExperimentId}&experimentId={b.ExperimentId}");
+            return 0;
+
+            static string Mark(CaseResult c) => c.Passed == true ? "réussi" : "raté";
         }
 
         // -------------------------------------------------------------------- reliability (B6)

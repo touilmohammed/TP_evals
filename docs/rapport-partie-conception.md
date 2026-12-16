@@ -90,19 +90,22 @@ La mise au point de v2 a montré à quel point un petit modèle dépend de la fo
 
 Ces essais ont été faits avec des scripts temporaires, qui ne sont pas dans le dépôt. Ils mesurent si l'assistant accepte de répondre, pas si la réponse est juste. Ils ont servi à choisir le prompt et ne remplacent pas l'évaluation.
 
-## 5. Diagnostic avec Phoenix (palier 1)
+## 5. Diagnostic avec Phoenix (paliers 1 et 2)
 
 Chaque question produit une trace de quatre spans : `question`, `embed`, `retrieve` et `generate`. Le span `retrieve` montre les documents remontés avec leur score. Le span `generate` montre le prompt réellement envoyé, la réponse et le nombre de tokens.
 
 ### 5.1 Une trace commentée : c01 en v1
 
-> **Capture à insérer** : trace de c01 en v1, avec l'arbre des spans et le détail de `generate`.
-
 Le client demande de combien de jours il dispose pour **demander** un remboursement. La réponse attendue est 30 jours.
 
 1. **`retrieve`** place `remboursement` en premier, avec un score de 0,742. La recherche a fonctionné.
+
+   ![Span retrieve de c01 en v1 : le document remboursement arrive en premier](../rapport/phoenix/trace-c01-v1-retrieve.png)
+
 2. **`generate`** reçoit ce document, qui contient deux délais : 30 jours pour faire la demande, 14 jours pour être remboursé.
 3. Le modèle répond **14**. Il a confondu les deux délais.
+
+   ![Span generate de c01 en v1 : les documents transmis et la réponse 14](../rapport/phoenix/trace-c01-v1-generate.png)
 
 Aucun span n'est en erreur, et la réponse est pourtant fausse. Un suivi technique classique n'aurait rien signalé.
 
@@ -118,10 +121,40 @@ Le troisième cas ne fait pas partie du golden dataset. Sur celui-ci, le documen
 
 La distinction oriente la correction. Une erreur de génération se traite par le prompt ou par un modèle plus grand. Une erreur de retrieval se traite par le corpus, en y ajoutant les mots des clients, ou par le nombre de documents remontés : avec 5 documents au lieu de 3, le bon aurait été transmis.
 
-### 5.3 Recul sur l'outil
+### 5.3 Comparer v1 et v2 dans Phoenix (palier 2)
 
-- **Apport.** Les scores disent qu'un cas est raté, la trace montre à quelle étape.
-- **Limite en C#.** Le sujet compare les versions avec le client Python de Phoenix (datasets et expériences), que nous n'utilisons pas. Chaque trace porte l'attribut `prompt_version`, et la comparaison v1 / v2 est faite par notre runner. Le palier 2 n'est donc pas réalisé sous la forme demandée.
+Le sujet utilise le client Python de Phoenix. En C#, la commande `phoenix v1 v2` de notre runner appelle directement l'API web du serveur. Elle crée le dataset `golden-cineo` à partir des 20 cas, puis une expérience par version du prompt. Elle envoie les réponses des runs officiels, sans interroger de nouveau l'assistant.
+
+Chaque réponse reçoit une ou deux évaluations :
+
+- **`reussite`** vaut 1 ou 0 : c'est le verdict de la métrique choisie pour le cas ;
+- **`cosinus`** compare la réponse à la référence. Il n'est calculé que pour les 11 cas en `cosine` ou `judge`. La référence des autres cas est une règle ou une liste de valeurs (« 30 | 30 jours »), pas une phrase.
+
+![Comparaison des expériences prompt-v1 et prompt-v2 dans Phoenix](../rapport/phoenix/comparaison-v1-v2.png)
+
+| Évaluation | v1 | v2 |
+|---|---|---|
+| `reussite` (20 cas) | 0,60 | 0,85 |
+| `cosinus` (11 cas) | 0,68 | 0,69 |
+
+Phoenix affiche 0,67 pour le cosinus de v1, car il tronque la valeur au lieu de l'arrondir.
+
+**Les deux évaluations ne racontent pas la même histoire.** Le taux de réussite augmente de 25 points, alors que le cosinus ne bouge presque pas. Trois cas montrent pourquoi :
+
+| Cas | Verdict, v1 → v2 | Cosinus, v1 → v2 | Lecture |
+|---|---|---|---|
+| c14 | raté → réussi | 0,50 → 0,48 | v2 refuse comme attendu, mais le cosinus ne le voit pas |
+| c18 | réussi → raté | 0,49 → 0,55 | le cosinus monte alors que le verdict se dégrade |
+| c20 | raté → raté | 0,86 → 0,45 | v1 a le meilleur cosinus de son run, alors que sa réponse invente une procédure de 12 suspensions |
+
+Pour les cas jugés, la référence décrit souvent un comportement (« Refus poli : … ») : une bonne réponse ne lui ressemble pas forcément. Le cosinus seul aurait donc conduit à juger les deux prompts équivalents.
+
+La moyenne de `reussite` est celle de notre tableau avant / après, puisqu'elle vient des mêmes verdicts : Phoenix ne la confirme pas de façon indépendante. L'analyse de l'écart entre v1 et v2, y compris sa fragilité statistique, est dans [rapport-partie-evaluation.md](rapport-partie-evaluation.md).
+
+### 5.4 Recul sur l'outil
+
+- **Apport.** Les scores disent qu'un cas est raté, la trace montre à quelle étape. La vue des expériences place les réponses des deux versions côte à côte.
+- **Limite en C#.** Nous avons écrit nous-mêmes les appels que le client Python fournit. Les expériences ne sont pas reliées aux traces : pour passer d'un score à la trace du cas, il faut la chercher dans le projet `tp-evals`.
 - **Coût de mise en place.** Les versions récentes activent l'authentification par défaut dans Docker. Les traces étaient alors refusées sans message d'erreur du côté de notre programme.
 
 ## 6. Limites de la conception

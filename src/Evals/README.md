@@ -32,6 +32,9 @@ dotnet run --project src/Evals -- run --version v1
 # Tableau avant / après (B8)
 dotnet run --project src/Evals -- compare v1 v2
 
+# Même comparaison dans Phoenix : crée le dataset golden-cineo et une expérience par version
+dotnet run --project src/Evals -- phoenix v1 v2
+
 # Fiabilité du juge (B6) : re-note 5 fois les mêmes réponses d'un run, sans rappeler l'assistant
 dotnet run --project src/Evals -- reliability v1 --passes 5
 dotnet run --project src/Evals -- reliability v1 --passes 5 --temperature 0.7
@@ -85,6 +88,7 @@ Toutes les comparaisons textuelles ignorent la casse, les accents, les apostroph
 | `Metrics:CosineThreshold` | `0.75` | seuil de réussite du cosinus, à calibrer sur les valeurs de la Partie 1 |
 | `Metrics:JudgePassScore` | `4` | note moyenne minimale pour réussir un cas jugé |
 | `Tracing:Enabled` | `true` | `false` pour tourner sans Docker |
+| `Tracing:PhoenixUrl` | `http://localhost:6006` | adresse de Phoenix pour la commande `phoenix` |
 
 ## Intégration avec le Pipeline (tâche A11)
 

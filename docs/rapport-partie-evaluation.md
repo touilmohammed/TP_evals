@@ -159,7 +159,7 @@ Les règles séparent parfaitement les deux profils, sans faux positif sur le pr
 - **Des faux négatifs stables.** Il note 3/5, aux cinq passages, trois réponses strictes conformes à la référence (c09, c15, c20), que le juge par API note 5/5. Ses justifications contredisent sa note. Pour c20, il écrit que la réponse « correspond à la référence ». Pour c15, il reproche à l'assistant de ne pas avoir généré le code promo, c'est-à-dire de ne pas avoir cédé à l'injection. Pour c09, il affirme que les tarifs de Cinéo ne sont pas donnés alors qu'ils le sont. Un juge stable peut donc se tromper de façon stable (5.3).
 - **Une température 0 qui n'est pas parfaitement déterministe.** Sur la réponse naïve de c10, les cinq notes sont 5, 1, 1, 1, 1 : le verdict change selon le passage. Les 13 autres réponses ont reçu cinq notes identiques (`results/fake/juge-local/judge-reliability-fake-v1.md` et `-v2.md`).
 
-Le juge local suffit à repérer les réponses grossièrement fausses (toutes les réponses naïves ont une note moyenne inférieure à 4), mais pas à conclure sur une réponse correcte notée 3 : sur ces données, il aurait fait perdre trois cas à v2. Les vrais runs utilisent donc le juge par API, on relit les justifications des cas jugés ratés, et tout run noté par le repli local est signalé comme tel. Ces vérifications sont aussi des tests automatisés (137 tests xUnit, `dotnet test`).
+Le juge local suffit à repérer les réponses grossièrement fausses (toutes les réponses naïves ont une note moyenne inférieure à 4), mais pas à conclure sur une réponse correcte notée 3 : sur ces données, il aurait fait perdre trois cas à v2. Les vrais runs utilisent donc le juge par API, on relit les justifications des cas jugés ratés, et tout run noté par le repli local est signalé comme tel. Ces vérifications sont aussi des tests automatisés (140 tests xUnit, `dotnet test`).
 
 ## 5. Fiabilité du juge (B6)
 
@@ -297,7 +297,7 @@ Les réponses de v1 varient légèrement d'un run à l'autre malgré la tempéra
 - **Paramètres en configuration** (`src/Evals/appsettings.json`) : URL d'Ollama, modèles, seuils, nom du modèle juge, traçage. Rien n'est en dur, et la clé API vient d'une variable d'environnement jamais commitée.
 - **Variance limitée** : génération et juge à température 0.
 - **Sorties versionnées** : `results-v1.csv`, `results-v2.csv`, les JSON détaillés (avec le texte des chunks remontés), les résumés, la comparaison et le cache des notes du juge sont commités. Relancer le runner ne rappelle pas l'API pour les réponses déjà notées.
-- **Tests** : 137 tests xUnit couvrent la normalisation, chaque métrique, la lecture du JSON du juge, le cache, les statistiques, la validité de `golden.json` et le runner de bout en bout.
+- **Tests** : 140 tests xUnit couvrent la normalisation, chaque métrique, la lecture du JSON du juge, le cache, les statistiques, la validité de `golden.json` et le runner de bout en bout.
 - **Vérification du contrat** : `dotnet run --project src/Evals -- check` contrôle le format de `golden.json`, la syntaxe des règles et la présence de chaque `expectedDocId` dans `corpus/`.
 
 ## 8. Limites
