@@ -2,12 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
-    <!--
-      INTÉGRATION (tâche A11) : décommenter la ligne suivante pour brancher le vrai
-      RagAssistant et l'OllamaEmbedder de A (voir Composition.cs).
-      Avant l'intégration, Evals ne connaît que les contrats de Core.
-    -->
-    <!-- <ProjectReference Include="..\Pipeline\Pipeline.csproj" /> -->
+    <!-- Pipeline n'est utilisé que dans Composition.cs (RagAssistant et OllamaEmbedder de A). -->
+    <ProjectReference Include="..\Pipeline\Pipeline.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

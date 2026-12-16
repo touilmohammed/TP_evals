@@ -10,7 +10,8 @@ public class RagAssistant(
     PipelineConfig config) : IAssistant
 {
     // Température 0 et graine fixe : le modèle varie le moins possible d'un run à l'autre.
-    private static readonly ChatOptions Options = new() { Temperature = 0, Seed = 42 };
+    // La longueur est plafonnée car le modèle peut se répéter sans fin sur certaines questions.
+    private static readonly ChatOptions Options = new() { Temperature = 0, Seed = 42, MaxOutputTokens = 512 };
 
     /// <summary>Assemble l'assistant complet pour une version de prompt ("v1" ou "v2").</summary>
     public static async Task<RagAssistant> CreateAsync(
