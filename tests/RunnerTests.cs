@@ -67,6 +67,31 @@ public class RunnerTests
     }
 
     [Fact]
+    public async Task Rejouer_un_run_redonne_les_memes_reponses_et_les_memes_verdicts()
+    {
+        var original = await RunFake("v2", new FixedJudge(5));
+        foreach (var c in original.Cases) c.LatencyMs = 1000 + int.Parse(c.Id[1..]);
+
+        var replay = new RecordedAssistant(original);
+        var runner = new EvalRunner(replay, new CosineMetric(new BagOfWordsEmbedder()),
+            new JudgePasses(new FixedJudge(5), JudgeCache.InMemory()), new RunOptions("fake-v2", "v2", "fake", 5));
+        var again = await runner.RunAsync(Golden);
+        replay.RestoreLatencies(again);
+
+        Assert.Equal(original.Cases.Select(c => (c.Id, c.Answer, c.Passed)), again.Cases.Select(c => (c.Id, c.Answer, c.Passed)));
+        Assert.Equal(original.Cases.Select(c => string.Join(",", c.Chunks.Select(ch => ch.DocId))),
+                     again.Cases.Select(c => string.Join(",", c.Chunks.Select(ch => ch.DocId))));
+        Assert.Equal(original.Cases.Select(c => c.LatencyMs), again.Cases.Select(c => c.LatencyMs));
+    }
+
+    [Fact]
+    public async Task Rejouer_refuse_une_question_absente_du_run_enregistre()
+    {
+        var replay = new RecordedAssistant(await RunFake("v1"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => replay.AskAsync("Une question qui n'existe pas ?"));
+    }
+
+    [Fact]
     public async Task Le_faux_assistant_remonte_le_vrai_texte_du_corpus()
     {
         var run = await RunFake("v1");
