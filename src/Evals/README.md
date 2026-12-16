@@ -9,7 +9,7 @@ Application console qui lit `golden.json`, interroge un `IAssistant`, applique �
   - une clé Groq gratuite dans la variable `GROQ_API_KEY` (recommandé),
   - une clé OpenRouter gratuite dans `OPENROUTER_API_KEY`,
   - à défaut, Ollama lancé localement avec `qwen2.5:3b` (repli automatique, moins fiable, signalé dans les rapports) ;
-- pour la métrique cosinus et le vrai assistant : Ollama avec `bge-m3` et `qwen2.5:3b`, puis l'intégration avec le projet `Pipeline` (voir plus bas) ;
+- pour la métrique cosinus et le vrai assistant : Ollama lancé, avec `bge-m3` et `qwen2.5:3b` ;
 - pour les traces (facultatif) : Phoenix lancé **avant** le runner, avec `docker run -d --name phoenix -e PHOENIX_ENABLE_AUTH=false -p 6006:6006 -p 4317:4317 arizephoenix/phoenix:latest`. Les versions récentes de Phoenix activent l'authentification par défaut : sans `PHOENIX_ENABLE_AUTH=false`, elles refusent les traces envoyées sans clé, et l'interface reste vide sans message d'erreur côté runner. Les traces arrivent dans le projet `tp-evals` sur http://localhost:6006.
 
 La clé peut aussi être placée dans un fichier `.env` à la racine (`GROQ_API_KEY=...`), ignoré par Git. Elle n'est jamais commitée.
@@ -22,13 +22,12 @@ Toutes les commandes se lancent depuis la racine du dépôt.
 # Vérifie golden.json : format, règles, répartition, docId présents dans corpus/
 dotnet run --project src/Evals -- check
 
-# Évaluation d'une version (faux assistant tant que l'intégration n'est pas faite)
-dotnet run --project src/Evals -- run --version v1
-dotnet run --project src/Evals -- run --version v2
-
-# Après l'intégration : vrai RagAssistant de A
+# Évaluation du vrai RagAssistant de A (runs officiels)
 dotnet run --project src/Evals -- run --assistant rag --version v1
 dotnet run --project src/Evals -- run --assistant rag --version v2
+
+# Faux assistant (défaut de --assistant) : valide le runner, écrit dans results/fake/
+dotnet run --project src/Evals -- run --version v1
 
 # Tableau avant / après (B8)
 dotnet run --project src/Evals -- compare v1 v2
@@ -89,8 +88,6 @@ Toutes les comparaisons textuelles ignorent la casse, les accents, les apostroph
 
 ## Intégration avec le Pipeline (tâche A11)
 
-`Evals` ne référence que `Core` : le runner reçoit un `IAssistant` sans savoir ce qu'il y a derrière. Pour brancher le vrai système :
+Le runner ne manipule que les contrats de `Core` (`IAssistant`, `IEmbedder`). Seul `Composition.cs` connaît les classes concrètes de A : `RagAssistant.CreateAsync` pour `--assistant rag`, et `OllamaEmbedder` pour la métrique cosinus. Les modèles et l'adresse d'Ollama viennent d'`appsettings.json` ; `TOP_K` reste réglé par le pipeline (3 par défaut). Les vecteurs du corpus sont mis en cache dans `.cache/vecteurs.json`, ignoré par Git et recalculé s'il manque.
 
-1. dans `Evals.csproj`, décommenter la `ProjectReference` vers `Pipeline` ;
-2. dans `Composition.cs`, décommenter les deux blocs `INTÉGRATION` (création du `RagAssistant` et de l'`OllamaEmbedder`), en adaptant l'appel au constructeur de A ;
-3. lancer `check` (vérifie que les `expectedDocId` existent dans `corpus/`), puis `run --assistant rag --version v1` et `v2`, puis `compare v1 v2`.
+Les spans `embed`, `retrieve` et `generate` du pipeline se rattachent au span `question` du runner, avec l'attribut `prompt_version`.
