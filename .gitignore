@@ -15,3 +15,6 @@ TestResults/
 
 # NE PAS ignorer results-v1.csv, results-v2.csv ni le cache du juge :
 # ils sont commites volontairement (rapport lisible sans relancer le runner)
+
+# Vecteurs du corpus (recalcules automatiquement si absents)
+.cache/

@@ -5,9 +5,16 @@ using TpEvals.Pipeline;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-var url = Environment.GetEnvironmentVariable("OLLAMA_URL") ?? "http://localhost:11434";
-using var http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromMinutes(5) };
-IEmbedder embedder = new OllamaEmbedder(http);
+var config = PipelineConfig.FromEnvironment();
+using var http = new HttpClient { BaseAddress = new Uri(config.OllamaUrl), Timeout = TimeSpan.FromMinutes(5) };
+IEmbedder embedder = new OllamaEmbedder(http, config.EmbeddingModel);
+
+// dotnet run --project src/Exercices -- recherche "ma question"
+if (args is ["recherche", .. var questions])
+{
+    await Recherche.LancerAsync(embedder, config, questions);
+    return;
+}
 
 // --- Vérification de l'embedder ---
 var chrono = Stopwatch.StartNew();
