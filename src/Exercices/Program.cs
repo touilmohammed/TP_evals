@@ -5,9 +5,38 @@ using TpEvals.Pipeline;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-var url = Environment.GetEnvironmentVariable("OLLAMA_URL") ?? "http://localhost:11434";
-using var http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromMinutes(5) };
-IEmbedder embedder = new OllamaEmbedder(http);
+var config = PipelineConfig.FromEnvironment();
+using var http = new HttpClient { BaseAddress = new Uri(config.OllamaUrl), Timeout = TimeSpan.FromMinutes(5) };
+IEmbedder embedder = new OllamaEmbedder(http, config.EmbeddingModel);
+
+// dotnet run --project src/Exercices -- recherche "ma question"
+if (args is ["recherche", .. var questions])
+{
+    await Recherche.LancerAsync(embedder, config, questions);
+    return;
+}
+
+// dotnet run --project src/Exercices -- demander v2 "ma question"
+if (args is ["demander", var version, .. var demandes])
+{
+    var assistant = await RagAssistant.CreateAsync(http, config, version);
+    foreach (var demande in demandes)
+    {
+        var reponse = await assistant.AskAsync(demande);
+        Console.WriteLine($"\nQuestion  : {demande}");
+        Console.WriteLine($"Documents : {string.Join(", ", reponse.Chunks.Select(c => c.DocId))}");
+        Console.WriteLine($"[{reponse.Version}] {reponse.Text}");
+    }
+    return;
+}
+
+// dotnet run --project src/Exercices -- comparer
+if (args is ["comparer"])
+{
+    var index = await Recherche.ChargerIndexAsync(embedder, config);
+    await Comparaison.LancerAsync(embedder, index, Path.Combine("rapport", "partie1"));
+    return;
+}
 
 // --- Vérification de l'embedder ---
 var chrono = Stopwatch.StartNew();
