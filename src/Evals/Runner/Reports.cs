@@ -286,8 +286,13 @@ public static class Reports
             GoldenDataset.Categories.Select(cat => Row(cat, Aggregate.Of(a.Cases.Where(c => c.Category == cat)), Aggregate.Of(b.Cases.Where(c => c.Category == cat)))));
 
         sb.AppendLine("## Par métrique").AppendLine();
-        Fmt.Table(sb, ["Métrique", $"Réussite {a.Label}", $"Réussite {b.Label}", "Écart", $"Score {a.Label}", $"Score {b.Label}", "Écart"],
-            GoldenDataset.MetricNames.Select(m => Row(m, Aggregate.Of(a.Cases.Where(c => c.Metric == m)), Aggregate.Of(b.Cases.Where(c => c.Metric == m)))));
+        Fmt.Table(sb, ["Métrique", $"Réussite {a.Label}", $"Réussite {b.Label}", "Écart", $"Score {a.Label}", $"Score {b.Label}", "Écart", $"Valeur native {a.Label}", $"Valeur native {b.Label}"],
+            GoldenDataset.MetricNames.Select(m =>
+            {
+                var x = Aggregate.Of(a.Cases.Where(c => c.Metric == m));
+                var y = Aggregate.Of(b.Cases.Where(c => c.Metric == m));
+                return Row(m, x, y).Concat([NativeLabel(m, x.MeanRaw), NativeLabel(m, y.MeanRaw)]).ToArray();
+            }));
 
         var bById = b.Cases.ToDictionary(c => c.Id);
         sb.AppendLine("## Détail par cas").AppendLine();

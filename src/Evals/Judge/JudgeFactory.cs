@@ -56,7 +56,7 @@ public static class JudgeFactory
         var note = provider == "ollama" && requested == "auto"
             ? " (REPLI LOCAL : aucune clé API trouvée ; juge moins fiable, à signaler dans le rapport)"
             : "";
-        return (judge, $"juge : {id}{note}");
+        return (judge, $"{id}{note}");
     }
 
     /// <summary>Vrai si le juge est le repli local (ses notes ne se mélangent pas avec celles d'un juge distant).</summary>
