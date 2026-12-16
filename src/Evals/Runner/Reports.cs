@@ -46,6 +46,8 @@ public static class Fmt
         a is null || b is null || double.IsNaN(a.Value) || double.IsNaN(b.Value) ? "—" : (b.Value - a.Value).ToString(format, Inv);
     public static string Cell(string s) => s.Replace("|", "\\|").Replace("\r", "").Replace("\n", " ⏎ ");
     public static string Short(string s, int max = 90) => s.Length <= max ? s : s[..max] + "…";
+    /// <summary>P-valeur lisible : jamais « p = 0 », qui serait faux (« p < 0.001 » sous le seuil d'affichage).</summary>
+    public static string PValue(double p) => p < 0.001 ? "p < 0.001" : "p = " + p.ToString("0.###", Inv);
 
     public static void Table(StringBuilder sb, string[] headers, IEnumerable<string[]> rows)
     {
@@ -320,7 +322,7 @@ public static class Reports
         var t = ComputePaired(a, b);
         sb.AppendLine("## Le changement est-il significatif ?").AppendLine();
         sb.AppendLine($"Sur {t.Both} cas évalués dans les deux runs : {t.Improved} passent de raté à réussi, {t.Regressed} de réussi à raté.");
-        sb.AppendLine($"Test de McNemar exact (bilatéral) sur ces cas discordants : p = {t.PValue.ToString("0.###", Fmt.Inv)}.");
+        sb.AppendLine($"Test de McNemar exact (bilatéral) sur ces cas discordants : {Fmt.PValue(t.PValue)}.");
         sb.AppendLine(t.PValue < 0.05
             ? "Avec p < 0,05, l'écart global a peu de chances d'être dû au hasard, mais 20 cas restent un petit échantillon : on interprète catégorie par catégorie."
             : "Avec p ≥ 0,05, l'écart global n'est pas statistiquement établi sur 20 cas : on s'appuie sur les cas qui changent de verdict et sur leur explication.").AppendLine();
