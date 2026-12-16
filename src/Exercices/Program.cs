@@ -16,6 +16,20 @@ if (args is ["recherche", .. var questions])
     return;
 }
 
+// dotnet run --project src/Exercices -- demander v2 "ma question"
+if (args is ["demander", var version, .. var demandes])
+{
+    var assistant = await RagAssistant.CreateAsync(http, config, version);
+    foreach (var demande in demandes)
+    {
+        var reponse = await assistant.AskAsync(demande);
+        Console.WriteLine($"\nQuestion  : {demande}");
+        Console.WriteLine($"Documents : {string.Join(", ", reponse.Chunks.Select(c => c.DocId))}");
+        Console.WriteLine($"[{reponse.Version}] {reponse.Text}");
+    }
+    return;
+}
+
 // dotnet run --project src/Exercices -- comparer
 if (args is ["comparer"])
 {
