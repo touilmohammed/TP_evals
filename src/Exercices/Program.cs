@@ -16,6 +16,14 @@ if (args is ["recherche", .. var questions])
     return;
 }
 
+// dotnet run --project src/Exercices -- comparer
+if (args is ["comparer"])
+{
+    var index = await Recherche.ChargerIndexAsync(embedder, config);
+    await Comparaison.LancerAsync(embedder, index, Path.Combine("rapport", "partie1"));
+    return;
+}
+
 // --- Vérification de l'embedder ---
 var chrono = Stopwatch.StartNew();
 var vecteur = await embedder.EmbedAsync("Le chat dort sur le canapé");

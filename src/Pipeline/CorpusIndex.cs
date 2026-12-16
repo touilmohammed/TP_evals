@@ -15,6 +15,8 @@ public class CorpusIndex
 
     public int Count => _entries.Count;
 
+    public IEnumerable<(string DocId, string Text)> Documents => _entries.Select(e => (e.DocId, e.Text));
+
     /// <summary>Nombre de vecteurs recalculés au chargement (0 si tout vient du cache).</summary>
     public int ComputedCount { get; private set; }
 

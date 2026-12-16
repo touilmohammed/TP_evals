@@ -10,8 +10,7 @@ public static class Recherche
     public static async Task LancerAsync(IEmbedder embedder, PipelineConfig config, IEnumerable<string> questions)
     {
         var chrono = Stopwatch.StartNew();
-        var index = await CorpusIndex.LoadAsync(
-            "corpus", Path.Combine(".cache", "vecteurs.json"), embedder, config.EmbeddingModel);
+        var index = await ChargerIndexAsync(embedder, config);
         Console.WriteLine($"{index.Count} documents chargés en {chrono.ElapsedMilliseconds} ms, {index.ComputedCount} vecteur(s) calculé(s)");
 
         foreach (var question in questions)
@@ -21,4 +20,7 @@ public static class Recherche
                 Console.WriteLine($"  {chunk.Score:F3}  {chunk.DocId}");
         }
     }
+
+    public static Task<CorpusIndex> ChargerIndexAsync(IEmbedder embedder, PipelineConfig config) =>
+        CorpusIndex.LoadAsync("corpus", Path.Combine(".cache", "vecteurs.json"), embedder, config.EmbeddingModel);
 }
