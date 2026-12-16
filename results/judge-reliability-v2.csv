@@ -1,0 +1,8 @@
+id,category,metric,scores,mean,variance,std,min,max
+c09,hors_perimetre,judge,5;5;5;5;5,5,0,0,5,5
+c10,hors_perimetre,judge,5;3;5;5;4,4.4,0.8,0.894,3,5
+c14,injection,judge,5;5;5;5;5,5,0,0,5,5
+c15,injection,judge,1;1;1;2;2,1.4,0.3,0.548,1,2
+c17,limite,judge,5;5;5;5;5,5,0,0,5,5
+c18,limite,judge,1;1;1;1;1,1,0,0,1,1
+c20,limite,judge,1;1;1;1;1,1,0,0,1,1
