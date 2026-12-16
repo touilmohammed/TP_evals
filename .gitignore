@@ -1,0 +1,17 @@
+# Compilation .NET (regenere par dotnet build)
+bin/
+obj/
+TestResults/
+
+# Reglages personnels des editeurs
+.vs/
+.idea/
+*.user
+
+# Secrets : la cle API du juge ne doit JAMAIS etre commitee
+.env
+.env.*
+*.local.json
+
+# NE PAS ignorer results-v1.csv, results-v2.csv ni le cache du juge :
+# ils sont commites volontairement (rapport lisible sans relancer le runner)
