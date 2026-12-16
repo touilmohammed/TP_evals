@@ -6,10 +6,12 @@ namespace TpEvals.Pipeline;
 
 /// <summary>Assistant RAG : cherche les documents utiles, puis demande au modèle de rédiger la réponse.</summary>
 public class RagAssistant(
-    IEmbedder embedder, CorpusIndex index, IChatClient chat, string version, string systemPrompt, int topK) : IAssistant
+    IEmbedder embedder, CorpusIndex index, IChatClient chat, string version, string systemPrompt,
+    PipelineConfig config) : IAssistant
 {
     // Température 0 et graine fixe : le modèle varie le moins possible d'un run à l'autre.
-    private static readonly ChatOptions Options = new() { Temperature = 0, Seed = 42 };
+    // La longueur est plafonnée car le modèle peut se répéter sans fin sur certaines questions.
+    private static readonly ChatOptions Options = new() { Temperature = 0, Seed = 42, MaxOutputTokens = 512 };
 
     /// <summary>Assemble l'assistant complet pour une version de prompt ("v1" ou "v2").</summary>
     public static async Task<RagAssistant> CreateAsync(
@@ -24,22 +26,48 @@ public class RagAssistant(
         var embedder = new OllamaEmbedder(http, config.EmbeddingModel);
         var index = await CorpusIndex.LoadAsync(corpusDir, cachePath, embedder, config.EmbeddingModel);
         var chat = new OllamaApiClient(http, config.GenerationModel);
-        return new RagAssistant(embedder, index, chat, version, systemPrompt, config.TopK);
+        return new RagAssistant(embedder, index, chat, version, systemPrompt, config);
     }
 
     public async Task<Answer> AskAsync(string question)
     {
+        var vector = await EmbedAsync(question);
+        var chunks = Retrieve(question, vector);
+        var text = await GenerateAsync(question, chunks);
+        return new Answer(text, chunks, version);
+    }
+
+    private async Task<float[]> EmbedAsync(string question)
+    {
+        using var span = PipelineTracing.Start("embed", "EMBEDDING", version, question);
         var vector = await embedder.EmbedAsync(question);
-        var chunks = index.Search(vector, topK);
+        span?.SetTag("embedding.model_name", config.EmbeddingModel);
+        span?.SetTag("embedding.dimension", vector.Length);
+        return vector;
+    }
+
+    private List<RetrievedChunk> Retrieve(string question, float[] vector)
+    {
+        using var span = PipelineTracing.Start("retrieve", "RETRIEVER", version, question);
+        var chunks = index.Search(vector, config.TopK);
+        span.SetChunks(chunks);
+        return chunks;
+    }
+
+    private async Task<string> GenerateAsync(string question, List<RetrievedChunk> chunks)
+    {
+        var userMessage = BuildUserMessage(question, chunks);
 
         ChatMessage[] messages =
         [
             new(ChatRole.System, systemPrompt),
-            new(ChatRole.User, BuildUserMessage(question, chunks)),
+            new(ChatRole.User, userMessage),
         ];
-        var response = await chat.GetResponseAsync(messages, Options);
 
-        return new Answer(response.Text.Trim(), chunks, version);
+        using var span = PipelineTracing.Start("generate", "LLM", version, userMessage);
+        var response = await chat.GetResponseAsync(messages, Options);
+        span.SetGeneration(config.GenerationModel, messages, Options, response);
+        return response.Text.Trim();
     }
 
     // Identique en v1 et en v2 : seul le prompt système change entre les versions.

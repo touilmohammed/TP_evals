@@ -19,10 +19,16 @@ if (args is ["recherche", .. var questions])
 // dotnet run --project src/Exercices -- demander v2 "ma question"
 if (args is ["demander", var version, .. var demandes])
 {
+    using var envoi = Tracage.Demarrer(); // envoie les dernières traces en fin de programme
     var assistant = await RagAssistant.CreateAsync(http, config, version);
     foreach (var demande in demandes)
     {
+        using var span = Tracage.Source.StartActivity("question");
+        span?.SetTag("openinference.span.kind", "CHAIN");
+        span?.SetTag("prompt_version", version);
+        span?.SetTag("input.value", demande);
         var reponse = await assistant.AskAsync(demande);
+        span?.SetTag("output.value", reponse.Text);
         Console.WriteLine($"\nQuestion  : {demande}");
         Console.WriteLine($"Documents : {string.Join(", ", reponse.Chunks.Select(c => c.DocId))}");
         Console.WriteLine($"[{reponse.Version}] {reponse.Text}");

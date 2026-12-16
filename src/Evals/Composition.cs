@@ -1,15 +1,12 @@
 using TpEvals.Core;
+using TpEvals.Pipeline;
 
 namespace TpEvals.Evals;
 
 /// <summary>
 /// Seul endroit où le runner choisit des implémentations concrètes. Le reste du projet Evals
-/// ne connaît que les contrats de Core (IAssistant, IEmbedder), d'où l'absence de référence à Pipeline.
-///
-/// INTÉGRATION (tâche A11, avec A) :
-///   1. décommenter la ProjectReference vers Pipeline dans Evals.csproj ;
-///   2. décommenter les deux blocs « INTÉGRATION » ci-dessous en adaptant l'appel au constructeur de RagAssistant ;
-///   3. lancer « dotnet run --project src/Evals -- run --assistant rag --version v1 », puis v2.
+/// ne connaît que les contrats de Core (IAssistant, IEmbedder).
+/// Vrai assistant : « dotnet run --project src/Evals -- run --assistant rag --version v1 », puis v2.
 /// </summary>
 public static class Composition
 {
@@ -23,22 +20,26 @@ public static class Composition
                 return FakeAssistant.Load(s.Resolve(s.Paths.FakeAnswers), golden, version, s.Resolve(s.Paths.Corpus));
 
             case "rag":
-                // INTÉGRATION : vrai assistant de A (signature à confirmer avec A).
-                // return new TpEvals.Pipeline.RagAssistant(version, CreateEmbedder(s)!, s.Ollama.Url, s.Ollama.ChatModel, s.Resolve(s.Paths.Corpus));
-                throw new NotSupportedException(
-                    "Le RagAssistant de A n'est pas encore branché : voir les étapes d'intégration en tête de Composition.cs.");
+                // Modèles et adresse viennent d'appsettings.json ; TOP_K reste réglé par le pipeline.
+                var config = PipelineConfig.FromEnvironment() with
+                {
+                    OllamaUrl = s.Ollama.Url,
+                    EmbeddingModel = s.Ollama.EmbeddingModel,
+                    GenerationModel = s.Ollama.ChatModel,
+                };
+                return RagAssistant.CreateAsync(
+                    CreateOllamaClient(s), config, version,
+                    s.Resolve(s.Paths.Corpus), s.Resolve(".cache/vecteurs.json")).GetAwaiter().GetResult();
 
             default:
                 throw new ArgumentException($"assistant « {kind} » inconnu ({string.Join(", ", AssistantKinds)})");
         }
     }
 
-    /// <summary>Embedder pour la métrique cosinus (B7), ou null tant que celui de A n'est pas branché.</summary>
-    public static IEmbedder? CreateEmbedder(EvalSettings s)
-    {
-        // INTÉGRATION : embedder de A (bge-m3 via Ollama).
-        // return new TpEvals.Pipeline.OllamaEmbedder(
-        //     new HttpClient { BaseAddress = new Uri(s.Ollama.Url), Timeout = TimeSpan.FromMinutes(5) }, s.Ollama.EmbeddingModel);
-        return null;
-    }
+    /// <summary>Embedder pour la métrique cosinus (B7) : bge-m3 via Ollama.</summary>
+    public static IEmbedder? CreateEmbedder(EvalSettings s) =>
+        new OllamaEmbedder(CreateOllamaClient(s), s.Ollama.EmbeddingModel);
+
+    private static HttpClient CreateOllamaClient(EvalSettings s) =>
+        new() { BaseAddress = new Uri(s.Ollama.Url), Timeout = TimeSpan.FromMinutes(5) };
 }
