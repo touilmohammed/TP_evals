@@ -44,6 +44,14 @@ if (args is ["comparer"])
     return;
 }
 
+// dotnet run --project src/Exercices -- carte
+if (args is ["carte"])
+{
+    var index = await Recherche.ChargerIndexAsync(embedder, config);
+    await Carte.LancerAsync(embedder, index, Path.Combine("rapport", "palier3"));
+    return;
+}
+
 // --- Vérification de l'embedder ---
 var chrono = Stopwatch.StartNew();
 var vecteur = await embedder.EmbedAsync("Le chat dort sur le canapé");

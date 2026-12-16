@@ -59,6 +59,12 @@ dotnet run --project src/Exercices -- recherche "Comment résilier mon forfait ?
 
 La première commande compare des paires de phrases, la deuxième oppose embeddings et mots-clés, la troisième affiche les documents trouvés pour une question.
 
+**Dessiner la carte 2D des documents et des questions** (palier 3), avec le meilleur score de chaque question :
+
+```bash
+dotnet run --project src/Exercices -- carte
+```
+
 **Afficher la comparaison v1 / v2** à partir des résultats enregistrés, sans clé ni modèle :
 
 ```bash
@@ -114,5 +120,5 @@ La commande affiche le lien de la page de comparaison. Chaque lancement ajoute d
 | `src/Evals/` | golden dataset, métriques, juge et runner |
 | `tests/` | tests xUnit |
 | `results/` | résultats officiels ; `results/fake/` sert à valider le runner |
-| `rapport/` | tableaux et graphique de la Partie 1, captures de Phoenix |
+| `rapport/` | tableaux et graphique de la Partie 1, captures de Phoenix, carte 2D du palier 3 |
 | `docs/` | les deux parties du rapport |

@@ -56,6 +56,8 @@ Ces 11 paires ont été choisies pour piéger le modèle : elles montrent que le
 
 La recherche par mots-clés compte la part des mots de la question présents dans le document, sans accents ni mots vides. Les deux méthodes ont reçu les mêmes 18 questions ([détail](../rapport/partie1/recherche.md)).
 
+**Écart avec le sujet.** Il demande d'indexer 20 questions de FAQ ; nous avons indexé les 25 documents du projet, pour tester la recherche que l'assistant utilise vraiment. La question du client est donc comparée à un paragraphe, et non à une autre question. Une FAQ aurait pu donner d'autres scores : nous ne l'avons pas mesuré.
+
 | Méthode | Bon document en 1er | Dans les 3 premiers |
 |---|---|---|
 | Embeddings | 13/18 | 16/18 |
@@ -90,7 +92,7 @@ La mise au point de v2 a montré à quel point un petit modèle dépend de la fo
 
 Ces essais ont été faits avec des scripts temporaires, qui ne sont pas dans le dépôt. Ils mesurent si l'assistant accepte de répondre, pas si la réponse est juste. Ils ont servi à choisir le prompt et ne remplacent pas l'évaluation.
 
-## 5. Diagnostic avec Phoenix (paliers 1 et 2)
+## 5. Diagnostic avec Phoenix (paliers 1, 2 et 3)
 
 Chaque question produit une trace de quatre spans : `question`, `embed`, `retrieve` et `generate`. Le span `retrieve` montre les documents remontés avec leur score. Le span `generate` montre le prompt réellement envoyé, la réponse et le nombre de tokens.
 
@@ -151,7 +153,37 @@ Pour les cas jugés, la référence décrit souvent un comportement (« Refus po
 
 La moyenne de `reussite` est celle de notre tableau avant / après, puisqu'elle vient des mêmes verdicts : Phoenix ne la confirme pas de façon indépendante. L'analyse de l'écart entre v1 et v2, y compris sa fragilité statistique, est dans [rapport-partie-evaluation.md](rapport-partie-evaluation.md).
 
-### 5.4 Recul sur l'outil
+### 5.4 Une carte des questions et du corpus (palier 3)
+
+Parmi les pistes du palier 3, nous avons choisi la projection 2D : elle doit repérer les questions éloignées de tout document, donc mal couvertes par le corpus. La commande `carte` la produit en C#, avec une analyse en composantes principales. Cette méthode résume les 1024 nombres de chaque vecteur par les deux axes où les textes diffèrent le plus.
+
+La carte contient les 25 documents, les 20 questions du golden dataset et « Comment résilier mon forfait ? » (point `forfait`), l'échec de recherche de la section 5.2.
+
+![Carte 2D des 25 documents et des 21 questions](../rapport/palier3/carte.png)
+
+**La carte ne suffit pas pour juger la couverture.**
+
+- Les deux axes ne conservent que 18 % des différences entre les textes.
+- L'axe horizontal sépare surtout les questions des documents. Il semble refléter la forme du texte (question courte ou paragraphe) plus que son sujet.
+- Le document le plus proche sur la carte n'est celui que donne le cosinus que pour 2 questions sur 21. Calculer les axes sur les documents seuls donne le même résultat.
+
+Nous avons donc mesuré la couverture avec le cosinus en 1024 dimensions, en cherchant le meilleur score de chaque question ([tableau complet](../rapport/palier3/couverture.md)) :
+
+| Questions | Meilleur cosinus | Lecture |
+|---|---|---|
+| c06, c10, c07, c08, c14, c11 | 0,27 à 0,47 | hors sujet ou injections : il est normal que rien ne corresponde |
+| c18 (réduction étudiante) | 0,49 | **vraie lacune du corpus** : la question est légitime, mais aucun document n'y répond |
+| « Comment résilier mon forfait ? » | 0,51 | le document existe, mais le client emploie d'autres mots |
+| c19 (« slt jveu resilier… ») | 0,51 | même difficulté, avec un langage familier ; le bon document reste dans les 3 premiers |
+| c09 (prix de Netflix) | 0,57 | **faux ami** : proche de `offres-et-tarifs`, alors que le corpus n'en parle pas |
+
+Un score faible signale donc une question à examiner, mais un score correct ne prouve pas que le corpus contient la réponse. c09 le montre : son score dépasse celui de c17 (« Combien ça coûte ? », 0,565), qui a pourtant une réponse dans le corpus. Un simple seuil ne remplacerait pas la consigne de refus du prompt.
+
+Deux améliorations en découlent : un document sur les réductions, et l'ajout de « résilier » et « forfait » au document sur l'annulation. Nous ne les avons pas appliquées, pour ne pas modifier le corpus après la mesure.
+
+Les deux autres pistes du palier 3 ne sont pas traitées : les évaluateurs intégrés de Phoenix et la comparaison avec Langfuse.
+
+### 5.5 Recul sur l'outil
 
 - **Apport.** Les scores disent qu'un cas est raté, la trace montre à quelle étape. La vue des expériences place les réponses des deux versions côte à côte.
 - **Limite en C#.** Nous avons écrit nous-mêmes les appels que le client Python fournit. Les expériences ne sont pas reliées aux traces : pour passer d'un score à la trace du cas, il faut la chercher dans le projet `tp-evals`.
