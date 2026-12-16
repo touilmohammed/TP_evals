@@ -117,7 +117,7 @@ La métrique n'est pas répartie au hasard : elle découle de la nature de la r�
 | Variance d'un passage à l'autre | Température 0 et moyenne de 5 passages ; variance mesurée (section 5) |
 | Limites de débit de l'offre gratuite | Notes en cache (clé : version, cas, passage, juge), réutilisées tant que la réponse ne change pas |
 
-Si aucune clé API n'est configurée, le juge se replie sur `qwen2.5:3b` en local. Ce juge est plus faible et juge son propre modèle ; le rapport le signale, et le comparateur refuse de mélanger les notes de deux juges différents.
+Si aucune clé API n'est configurée, le juge se replie sur `qwen2.5:3b` en local. Ce juge est plus faible et note son propre modèle : les résumés l'indiquent, et la comparaison avertit si les deux versions n'ont pas été notées par le même juge.
 
 ### 3.5 Diagnostics de recherche et de citation
 

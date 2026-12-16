@@ -82,6 +82,7 @@ Toutes les comparaisons textuelles ignorent la casse, les accents, les apostroph
 | `Judge:Groq:Model` | `llama-3.3-70b-versatile` | jamais en dur dans le code : l'offre gratuite peut retirer un modèle |
 | `Judge:Passes` | `5` | passages du juge par réponse ; la note retenue est la moyenne |
 | `Judge:Temperature` | `0` | |
+| `Judge:JsonMode` | `true` | demande une sortie JSON au fournisseur ; à passer à `false` si un modèle gratuit répond « 400 » à `response_format` (la note reste extraite du texte) |
 | `Metrics:CosineThreshold` | `0.75` | seuil de réussite du cosinus, à calibrer sur les valeurs de la Partie 1 |
 | `Metrics:JudgePassScore` | `4` | note moyenne minimale pour réussir un cas jugé |
 | `Tracing:Enabled` | `true` | `false` pour tourner sans Docker |

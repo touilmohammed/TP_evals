@@ -257,6 +257,10 @@ public static class Reports
         if (a.JudgeId != b.JudgeId) warnings.Add($"juges différents (`{a.JudgeId ?? "aucun"}` / `{b.JudgeId ?? "aucun"}`) : les notes du juge ne sont pas comparables");
         if (a.CosineThreshold != b.CosineThreshold) warnings.Add("seuils cosinus différents entre les deux runs");
         if (a.Assistant != b.Assistant) warnings.Add($"assistants différents ({a.Assistant} / {b.Assistant})");
+        var evaluatedA = a.Cases.Where(c => c.Evaluated).Select(c => c.Id).ToHashSet();
+        var evaluatedB = b.Cases.Where(c => c.Evaluated).Select(c => c.Id).ToHashSet();
+        if (!evaluatedA.SetEquals(evaluatedB))
+            warnings.Add($"cas évalués dans un seul des deux runs ({string.Join(", ", evaluatedA.Except(evaluatedB).Concat(evaluatedB.Except(evaluatedA)).Order())}) : les taux globaux ne portent pas sur les mêmes cas, se fier au détail par cas");
         foreach (var w in warnings) sb.AppendLine($"> ⚠ {w}").AppendLine();
 
         sb.AppendLine($"- {a.Label} : assistant `{a.Assistant}`, juge `{a.JudgeId ?? "aucun"}`, run du {a.StartedAt:yyyy-MM-dd HH:mm} UTC");
