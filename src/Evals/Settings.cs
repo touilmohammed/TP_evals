@@ -65,7 +65,7 @@ public sealed class JudgeSettings
 
     public JudgeProviderSettings Groq { get; set; } = new()
     {
-        Url = "https://api.groq.com/openai/v1", Model = "llama-3.3-70b-versatile", ApiKeyEnv = "GROQ_API_KEY", MinIntervalMs = 5000,
+        Url = "https://api.groq.com/openai/v1", Model = "openai/gpt-oss-120b", ApiKeyEnv = "GROQ_API_KEY", MinIntervalMs = 5000,
     };
     public JudgeProviderSettings OpenRouter { get; set; } = new()
     {

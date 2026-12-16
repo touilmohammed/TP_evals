@@ -15,6 +15,14 @@ public class ReportsTests
         Label = label, Version = label, Assistant = "rag", JudgeId = "groq/m@t0", Cases = [.. cases],
     };
 
+    [Theory]
+    [InlineData(0.000122, "p < 0.001")]   // 14 cas améliorés, 0 régressé
+    [InlineData(0.001, "p = 0.001")]
+    [InlineData(0.0215, "p = 0.022")]
+    [InlineData(1.0, "p = 1")]
+    public void PValue_n_affiche_jamais_p_egal_zero(double p, string expected) =>
+        Assert.Equal(expected, Fmt.PValue(p));
+
     [Fact]
     public void Aggregate_ignore_les_cas_non_evalues()
     {
