@@ -79,7 +79,7 @@ Toutes les comparaisons textuelles ignorent la casse, les accents, les apostroph
 | Clé | Défaut | Rôle |
 |---|---|---|
 | `Judge:Provider` | `auto` | `auto` = Groq si `GROQ_API_KEY`, sinon OpenRouter si `OPENROUTER_API_KEY`, sinon Ollama local ; ou `groq`, `openrouter`, `ollama`, `none` |
-| `Judge:Groq:Model` | `llama-3.3-70b-versatile` | jamais en dur dans le code : l'offre gratuite peut retirer un modèle |
+| `Judge:Groq:Model` | `openai/gpt-oss-120b` | jamais en dur dans le code : l'offre gratuite retire des modèles (`llama-3.3-70b-versatile`, prévu au départ, ne l'est plus) |
 | `Judge:Passes` | `5` | passages du juge par réponse ; la note retenue est la moyenne |
 | `Judge:Temperature` | `0` | |
 | `Judge:JsonMode` | `true` | demande une sortie JSON au fournisseur ; à passer à `false` si un modèle gratuit répond « 400 » à `response_format` (la note reste extraite du texte) |

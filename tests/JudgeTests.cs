@@ -196,7 +196,7 @@ public class JudgeTests
 
     [Theory]
     [InlineData("ollama/qwen2.5:3b@t0", true)]
-    [InlineData("groq/llama-3.3-70b-versatile@t0", false)]
+    [InlineData("groq/openai/gpt-oss-120b@t0", false)]
     public void IsLocal_reconnait_le_repli_local(string id, bool local) =>
         Assert.Equal(local, JudgeFactory.IsLocal(id));
 
