@@ -4,6 +4,7 @@
     <Project Path="src/Evals/Evals.csproj" />
     <Project Path="src/Exercices/Exercices.csproj" />
     <Project Path="src/Pipeline/Pipeline.csproj" />
+    <Project Path="src/Web/Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tests.csproj" />

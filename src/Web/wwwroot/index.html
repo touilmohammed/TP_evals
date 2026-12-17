@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cinéo : assistant et évaluation</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314264a'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="barre">
+    <div class="barre-contenu">
+      <a class="marque" href="#assistant"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6l17 10L9 26z"/></svg>Cinéo</a>
+      <nav aria-label="Écrans">
+        <a href="#assistant">Assistant</a>
+        <a href="#recherche">Recherche</a>
+        <a href="#evaluations">Évaluations</a>
+      </nav>
+      <a class="phoenix" id="phoenix" target="_blank" rel="noopener" hidden>Phoenix ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section id="ecran-assistant" hidden>
+      <h1>Une question, deux prompts</h1>
+      <form id="form-assistant" class="saisie">
+        <label class="invisible" for="question">Question du client</label>
+        <textarea id="question" rows="2" maxlength="1000" placeholder="Posez une question à l'assistant"></textarea>
+        <div class="saisie-bas">
+          <fieldset class="choix">
+            <legend class="invisible">Version du prompt</legend>
+            <label><input type="radio" name="mode" value="comparer" checked><span>Comparer v1 et v2</span></label>
+            <label><input type="radio" name="mode" value="v1"><span>v1</span></label>
+            <label><input type="radio" name="mode" value="v2"><span>v2</span></label>
+          </fieldset>
+          <button class="principal" type="submit">Demander</button>
+        </div>
+      </form>
+      <div class="exemples" id="exemples-assistant" role="group" aria-label="Exemples de questions"></div>
+      <div id="echanges" aria-live="polite">
+        <p class="vide">Seul le prompt système change entre v1 et v2. Les documents et le modèle sont les mêmes.</p>
+      </div>
+    </section>
+
+    <section id="ecran-recherche" hidden>
+      <h1>Chercher par le sens ou par les mots</h1>
+      <form id="form-recherche" class="saisie ligne">
+        <label class="invisible" for="requete">Requête</label>
+        <input id="requete" type="text" maxlength="1000" placeholder="Cherchez dans les 25 documents" autocomplete="off">
+        <button class="principal" type="submit">Rechercher</button>
+      </form>
+      <div class="exemples" id="exemples-recherche" role="group" aria-label="Exemples de requêtes"></div>
+      <div id="resultats" aria-live="polite">
+        <p class="vide">La même requête est envoyée aux deux moteurs. Comparez l'ordre des documents.</p>
+      </div>
+    </section>
+
+    <section id="ecran-evaluations" hidden>
+      <h1>Les résultats officiels</h1>
+      <div id="evaluations"><p class="vide">Lecture des résultats…</p></div>
+    </section>
+  </main>
+
+  <footer id="pied"></footer>
+  <script src="app.js"></script>
+</body>
+</html>

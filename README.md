@@ -43,6 +43,14 @@ Les tests n'ont besoin ni d'Ollama, ni de Docker, ni d'une clé.
 
 Toutes les commandes se lancent depuis la racine du dépôt.
 
+**Ouvrir l'interface web** (Ollama doit être lancé ; ni clé ni internet), puis aller sur http://localhost:5080 :
+
+```bash
+dotnet run --project src/Web
+```
+
+Elle contient trois écrans : l'assistant avec v1 et v2 côte à côte, la recherche par le sens ou par les mots, et les résultats officiels cas par cas. Elle lit les résultats sans les modifier. Si Phoenix est lancé, chaque réponse a un lien vers sa trace.
+
 **Poser une question à l'assistant**, en v1 ou en v2 :
 
 ```bash
@@ -124,6 +132,7 @@ dotnet run --project src/Evals -- phoenix-evals v1
 | `src/Pipeline/` | embeddings, index, assistant et prompts v1 et v2 |
 | `src/Exercices/` | exercices de la Partie 1 et essais de l'assistant |
 | `src/Evals/` | golden dataset, métriques, juge et runner |
+| `src/Web/` | interface web : assistant, recherche et résultats |
 | `tests/` | tests xUnit |
 | `results/` | résultats officiels ; `results/fake/` sert à valider le runner |
 | `rapport/` | tableaux et graphique de la Partie 1, captures de Phoenix, carte 2D du palier 3 |
