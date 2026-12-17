@@ -18,15 +18,21 @@ public class RagAssistant(
         HttpClient http, PipelineConfig config, string version,
         string corpusDir = "corpus", string cachePath = ".cache/vecteurs.json")
     {
-        var promptPath = Path.Combine(AppContext.BaseDirectory, "Prompts", $"{version}.md");
-        if (!File.Exists(promptPath))
-            throw new ArgumentException($"Version de prompt inconnue : {version}.", nameof(version));
-        var systemPrompt = (await File.ReadAllTextAsync(promptPath)).ReplaceLineEndings("\n").Trim();
+        var systemPrompt = await ReadPromptAsync(version);
 
         var embedder = new OllamaEmbedder(http, config.EmbeddingModel);
         var index = await CorpusIndex.LoadAsync(corpusDir, cachePath, embedder, config.EmbeddingModel);
         var chat = new OllamaApiClient(http, config.GenerationModel);
         return new RagAssistant(embedder, index, chat, version, systemPrompt, config);
+    }
+
+    /// <summary>Prompt système d'une version ("v1" ou "v2"), tel que l'assistant le reçoit.</summary>
+    public static async Task<string> ReadPromptAsync(string version)
+    {
+        var promptPath = Path.Combine(AppContext.BaseDirectory, "Prompts", $"{version}.md");
+        if (!File.Exists(promptPath))
+            throw new ArgumentException($"Version de prompt inconnue : {version}.", nameof(version));
+        return (await File.ReadAllTextAsync(promptPath)).ReplaceLineEndings("\n").Trim();
     }
 
     public async Task<Answer> AskAsync(string question)

@@ -47,7 +47,7 @@ dotnet run --project src/Evals -- reliability v1 --passes 5 --all   # aussi les 
 dotnet test
 ```
 
-Options de `run` : `--passes N` (passages du juge, défaut 5), `--only c01,c05` (quelques cas, écrit dans des fichiers `-partiel`), `--no-judge`, `--no-trace`.
+Options de `run` : `--passes N` (passages du juge, défaut 5), `--only c01,c05` (quelques cas, écrit dans des fichiers `-partiel`), `--no-judge`, `--no-trace`, `--reuse-answers` (rejoue les réponses déjà enregistrées dans `results-<version>.json` sans rappeler l'assistant : sert à finir de noter un run interrompu par la limite de débit du juge, car régénérer changerait certaines réponses et invaliderait les notes en cache).
 
 ## Fichiers produits (`results/`)
 

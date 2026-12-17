@@ -6,7 +6,7 @@ using TpEvals.Evals.Runner;
 
 // Runner d'évaluation du TP Embeddings & Evals (Personne B).
 //   dotnet run --project src/Evals -- check
-//   dotnet run --project src/Evals -- run --version v1 [--assistant fake|rag] [--passes 5] [--no-judge] [--no-trace] [--only c01,c02]
+//   dotnet run --project src/Evals -- run --version v1 [--assistant fake|rag] [--passes 5] [--no-judge] [--no-trace] [--only c01,c02] [--reuse-answers]
 //   dotnet run --project src/Evals -- compare v1 v2
 //   dotnet run --project src/Evals -- reliability v1 [--passes 5] [--temperature 0.7] [--all] [--no-trace]
 //   dotnet run --project src/Evals -- phoenix v1 v2
@@ -88,6 +88,7 @@ namespace TpEvals.Evals
                       --passes N                passages du juge par réponse (défaut : config, 5)
                       --only c01,c05            limiter à quelques cas
                       --no-judge                ne pas appeler le juge
+                      --reuse-answers           rejouer les réponses de results-<version>.json sans rappeler l'assistant
                       --no-trace                ne pas envoyer de traces à Phoenix
                   compare [A] [B]             tableau avant / après (défaut : v1 v2)
                   phoenix [A] [B]             envoie deux runs enregistrés dans Phoenix, sous forme d'expériences (défaut : v1 v2)
@@ -160,12 +161,26 @@ namespace TpEvals.Evals
                 cases = golden.Where(c => ids.Contains(c.Id)).ToList();
             }
 
+            var outDir = OutputDir(s, label);
+            RecordedAssistant? replay = null;
+            if (cli.Flag("reuse-answers"))
+            {
+                // Réponses figées : on recalcule les métriques (juge compris) sans rappeler l'assistant.
+                var recordedPath = ResultFiles.JsonPath(outDir, label);
+                if (!File.Exists(recordedPath))
+                {
+                    Console.WriteLine($"--reuse-answers : {recordedPath} n'existe pas, lancez d'abord le run sans cette option.");
+                    return 1;
+                }
+                replay = new RecordedAssistant(ResultFiles.ReadJson(recordedPath));
+                Console.WriteLine($"Réponses reprises de results-{label}.json (générées le {replay.Recorded.StartedAt:yyyy-MM-dd HH:mm} UTC) : l'assistant n'est pas rappelé.");
+            }
+
             using var tracer = cli.Flag("no-trace") ? null : Telemetry.Start(s.Tracing);
-            var assistant = Composition.CreateAssistant(assistantKind, version, s, golden);
+            TpEvals.Core.IAssistant assistant = replay ?? Composition.CreateAssistant(assistantKind, version, s, golden);
             var embedder = Composition.CreateEmbedder(s);
             var cosine = embedder is null ? null : new CosineMetric(embedder);
 
-            var outDir = OutputDir(s, label);
             JudgePasses? judge = null;
             if (cli.Flag("no-judge"))
                 Console.WriteLine("Juge : désactivé (--no-judge)");
@@ -181,6 +196,12 @@ namespace TpEvals.Evals
                 new RunOptions(label, version, assistantKind, passes, s.Metrics.CosineThreshold, s.Metrics.JudgePassScore),
                 Console.Out);
             var run = await runner.RunAsync(cases, ct);
+            if (replay is not null)
+            {
+                replay.RestoreLatencies(run);
+                run.StartedAt = replay.Recorded.StartedAt;
+                run.Warnings.Add($"réponses générées le {replay.Recorded.StartedAt:yyyy-MM-dd HH:mm} UTC et rejouées (--reuse-answers) : métriques recalculées sans rappeler l'assistant, latences d'origine");
+            }
 
             // Un run partiel (--only) n'écrase jamais les résultats complets ; il partage le cache du juge.
             var fileLabel = cli.Get("only") is null ? label : $"{label}-partiel";

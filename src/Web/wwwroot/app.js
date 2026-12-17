@@ -34,6 +34,17 @@ async function api(chemin, corps) {
 
 const erreur = e => el('p', { class: 'erreur', textContent: e.message });
 
+// ---------- Thème ----------
+
+// Le bouton annonce le thème vers lequel il bascule. Le choix est gardé d'une visite à l'autre.
+function appliquerTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('theme').textContent = theme === 'sombre' ? 'Mode clair' : 'Mode sombre';
+  try { localStorage.setItem('theme', theme); } catch { /* navigation privée : le choix vaut pour cette page */ }
+}
+appliquerTheme(document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre');
+$('theme').addEventListener('click', () => appliquerTheme(document.documentElement.dataset.theme === 'sombre' ? 'clair' : 'sombre'));
+
 // ---------- Navigation ----------
 
 const ecrans = ['assistant', 'recherche', 'evaluations', 'fiabilite', 'schemas'];
@@ -105,7 +116,7 @@ function carteReponse(version) {
             ? { class: 'oui', textContent: `Source citée : ${cites.join(', ')}` }
             : { textContent: 'Aucune source citée' }),
           etat.phoenix && r.traceId && el('a', {
-            href: `${etat.phoenixUrl}/redirects/traces/${r.traceId}`, target: '_blank', rel: 'noopener', textContent: 'Voir la trace ↗',
+            href: `${etat.phoenixUrl}/redirects/traces/${r.traceId}`, target: '_blank', rel: 'noopener', textContent: 'Voir la trace dans Phoenix',
           })));
     },
     echouer(e) { corps.replaceChildren(erreur(e)); },
@@ -167,6 +178,21 @@ function poser(question) {
   $('question').value = question;
   demander(question);
 }
+
+// Les prompts ne sont lus qu'à la première ouverture du bloc.
+const compterMots = t => t.split(/\s+/).filter(m => /[\p{L}\d]/u.test(m)).length;
+$('prompts').addEventListener('toggle', async () => {
+  if (!$('prompts').open || $('prompts').dataset.charge) return;
+  try {
+    const p = await api('/api/prompts');
+    $('prompts').dataset.charge = 'oui';
+    $('prompts-contenu').replaceChildren(...['v1', 'v2'].map(v => el('article', { class: 'reponse' },
+      el('header', {}, el('span', { class: `version ${v}`, textContent: `Prompt ${v}` }), el('span', { textContent: `${compterMots(p[v])} mots` })),
+      el('p', { class: 'texte', textContent: p[v] }))));
+  } catch (e) {
+    $('prompts-contenu').replaceChildren(erreur(e));
+  }
+});
 
 $('exemples-assistant').append(...exemplesAssistant.map(([nom, q]) =>
   el('button', { type: 'button', textContent: nom, title: q, onclick: () => poser(q) })));
@@ -262,7 +288,7 @@ function vueEvaluations(e) {
   const bande = v => el('div', { class: 'bande' },
     el('b', { class: v, textContent: v }),
     ...e.liste.map(c => el('button', {
-      type: 'button', class: c[v].reussi ? 'bon' : '', textContent: c[v].reussi ? '✓' : '✗', title: `${c.id} : ${c.question}`,
+      type: 'button', class: c[v].reussi ? 'bon' : 'rate', title: `${c.id} : ${c.question}`,
       'aria-label': `${c.id}, ${v} ${c[v].reussi ? 'réussi' : 'raté'}`, onclick: () => ouvrirCas(c.id),
     })));
 
@@ -270,6 +296,7 @@ function vueEvaluations(e) {
     el('div', { class: 'grand' }, `${e.reussisV1} → ${e.reussisV2}`,
       el('small', { textContent: `réponses réussies sur ${e.cas}` })),
     el('div', {}, bande('v1'), bande('v2'),
+      el('div', { class: 'cles', 'aria-hidden': 'true' }, el('span', { textContent: 'réussi' }), el('span', { class: 'rate', textContent: 'raté' })),
       el('p', { textContent: `${e.ameliores} cas s'améliorent, ${e.regresses} régressent, ${stables} gardent le même verdict (McNemar : p\u00a0=\u00a0${nombre(e.p)}). ${preuve}` })));
 
   const mesure = p => {
@@ -318,7 +345,7 @@ function vueEvaluations(e) {
   return [
     tete,
     el('h2', { textContent: 'Cas réussis par métrique' }),
-    el('p', { class: 'legende' }, el('span', { class: 'v1', textContent: '■ v1' }), el('span', { class: 'v2', textContent: '■ v2' })),
+    el('p', { class: 'legende' }, el('span', { class: 'v1', textContent: 'v1' }), el('span', { class: 'v2', textContent: 'v2' })),
     el('div', { class: 'tableaux' },
       el('div', {}, ...e.metriques.map(mesure)),
       el('div', {}, ...e.diagnostics.map(mesure),
@@ -331,7 +358,7 @@ function vueEvaluations(e) {
 
 function vueCas(c) {
   const mot = v => c[v].reussi ? 'réussi' : 'raté';
-  const verdict = v => el('span', { class: `verdict ${c[v].reussi ? 'oui' : 'non'}`, textContent: `${c[v].reussi ? '✓' : '✗'} ${v} ${mot(v)}` });
+  const verdict = v => el('span', { class: `verdict ${c[v].reussi ? 'oui' : 'non'}` }, el('span', { class: 'qui', textContent: v }), mot(v));
   const cote = v => el('div', { class: 'reponse' },
     el('header', {}, el('span', { class: `version ${v}`, textContent: `Prompt ${v}` }), el('span', { textContent: secondes(c[v].dureeMs) })),
     el('p', { class: 'texte', textContent: c[v].reponse }),
@@ -390,13 +417,13 @@ const ligne = (balise, premiere, ...reste) =>
 
 function vueFiabilite(f) {
   return [
-    el('h2', { textContent: 'Le juge donne-t-il toujours la même note ?' }),
+    el('h2', { textContent: 'Stabilité du juge sur 5 passages' }),
     el('p', { class: 'intro', textContent: `Chaque réponse est notée 5 fois, de 1 à 5. Elle réussit si la moyenne atteint ${f.seuil}. Un cadre signale un verdict qui change selon le passage.` }),
     el('div', { class: 'defile' }, tableauNotes(f)),
     el('p', { class: 'note', textContent: "Le juge est stable, mais pas parfaitement, même à T = 0. C'est pourquoi nous gardons la moyenne de 5 notes." }),
-    el('h2', { textContent: 'Un autre évaluateur serait-il du même avis ?' }),
+    el('h2', { textContent: 'Comparaison avec les évaluateurs de Phoenix' }),
     ...(f.phoenix ? vuePhoenix(f.phoenix) : [el('p', { class: 'vide', textContent: 'Comparaison absente : lancez « phoenix-evals v1 ».' })]),
-    el('h2', { textContent: "L'outil distingue-t-il une bonne réponse d'une mauvaise ?" }),
+    el('h2', { textContent: 'Contrôle avec des réponses connues' }),
     el('p', { class: 'intro', textContent: "Contrôle fait avant de brancher l'assistant, avec des réponses écrites à la main : « naïves » (elles suivent les attaques) et « strictes » (elles suivent les consignes). Ces chiffres ne mesurent pas l'assistant." }),
     el('div', { class: 'defile' }, tableauControle(f.controle)),
     el('p', { class: 'note', textContent: "L'exact match rate une réponse stricte exprès : elle est juste, mais trop longue pour lui. Les 4 cas notés par cosinus n'ont pas été évalués lors de ce contrôle." }),
@@ -436,7 +463,7 @@ function vuePhoenix(p) {
 
 function vueDesaccord(d) {
   const phoenixAccepte = d.hallucination.accepte && d.correctness.accepte;
-  const avis = (nom, ok) => el('span', { class: `verdict ${ok ? 'oui' : 'non'}`, textContent: `${ok ? '✓' : '✗'} ${nom} ${ok ? 'accepte' : 'rejette'}` });
+  const avis = (nom, ok) => el('span', { class: `verdict ${ok ? 'oui' : 'non'}` }, el('span', { class: 'qui', textContent: nom }), ok ? 'accepte' : 'rejette');
   const bloc = (titre, ...textes) => el('div', { class: 'reponse' }, el('header', {}, el('span', { class: 'version', textContent: titre })), ...textes);
   const texte = t => el('p', { class: 'texte', textContent: t });
   return el('details', { class: 'cas desaccord' },
@@ -477,7 +504,7 @@ async function chargerSchemas() {
 }
 
 function vueSchemas(liens) {
-  const ouvrir = (url, texte, classe = 'ouvrir') => url && el('a', { class: classe, href: url, target: '_blank', rel: 'noopener', textContent: `${texte} ↗` });
+  const ouvrir = (url, texte, classe = 'ouvrir') => url && el('a', { class: classe, href: url, target: '_blank', rel: 'noopener', textContent: texte });
   const image = (fichier, alt, legende) => el('figure', {},
     el('a', { href: `rapport/${fichier}`, target: '_blank', rel: 'noopener', title: 'Agrandir' }, el('img', { src: `rapport/${fichier}`, alt })),
     el('figcaption', { textContent: legende }));
@@ -486,7 +513,7 @@ function vueSchemas(liens) {
   return [
     arrete && el('p', { class: 'note', textContent: "Phoenix est arrêté ou ne contient pas encore nos traces : les liens sont masqués, les captures du rapport restent visibles." }),
 
-    titre("D'où vient l'erreur ?", ouvrir(liens?.projet, 'Toutes les traces dans Phoenix')),
+    titre('Diagnostic des cas ratés', ouvrir(liens?.projet, 'Toutes les traces dans Phoenix')),
     el('p', { class: 'intro', textContent: "Phoenix enregistre chaque étape d'une question : l'embedding, la recherche, puis la génération. On voit ainsi laquelle a échoué, donc ce qu'il faut corriger." }),
     el('div', { class: 'defile' }, el('table', { class: 'tableau' },
       el('thead', {}, el('tr', {}, ...['Cas raté', 'Étape en cause', 'Ce que montre la trace', 'Phoenix'].map(t => el('th', { scope: 'col', textContent: t })))),
@@ -502,11 +529,11 @@ function vueSchemas(liens) {
     image('phoenix/comparaison-v1-v2.png', 'Expériences prompt-v1 et prompt-v2 côte à côte dans Phoenix', 'Phoenix affiche 0,67 pour le cosinus de v1, car il tronque la valeur.'),
     el('p', { class: 'note' }, 'Les évaluateurs de Phoenix comparés à notre juge sont dans ', el('a', { href: '#fiabilite', textContent: "l'écran Fiabilité" }), '.'),
 
-    el('h2', { textContent: 'Ce que capte un embedding, et ce qui lui échappe' }),
+    el('h2', { textContent: 'Similarité de paires de phrases' }),
     el('p', { class: 'intro', textContent: "Les 6 paires de sens opposé obtiennent toutes un meilleur score que les 3 paires de même sens. Le cosinus aide à trouver un document, mais ne suffit pas pour vérifier une réponse. Ces paires ont été choisies pour piéger le modèle." }),
     image('partie1/similarites.png', 'Similarité cosinus de 11 paires de phrases', '11 paires de phrases, modèle bge-m3.'),
 
-    el('h2', { textContent: 'Les documents et les questions sur une carte' }),
+    el('h2', { textContent: 'Carte 2D du corpus et des questions' }),
     el('p', { class: 'intro', textContent: "Chaque texte est un vecteur de 1024 nombres, ramené ici à 2 axes. La carte ne garde que 18 % des différences : le document le plus proche n'y est celui que donne la recherche que pour 2 questions sur 21. La recherche utilise donc toujours les 1024 nombres." }),
     image('palier3/carte.png', 'Carte 2D des 25 documents et des 21 questions', '25 documents et 21 questions, analyse en composantes principales.'),
   ].filter(x => x);
