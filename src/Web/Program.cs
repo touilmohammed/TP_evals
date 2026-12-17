@@ -52,6 +52,13 @@ app.MapPost("/api/demander", (Demande d) => Proteger(d.Question, async q =>
         ? Results.Json(await service.DemanderAsync(q, d.Version))
         : Erreur(400, "Version de prompt inconnue : choisissez v1 ou v2.")));
 
+// Les deux prompts système, lus dans les fichiers mêmes que l'assistant utilise.
+app.MapGet("/api/prompts", async () => Results.Json(new
+{
+    v1 = await RagAssistant.ReadPromptAsync("v1"),
+    v2 = await RagAssistant.ReadPromptAsync("v2"),
+}));
+
 app.MapPost("/api/recherche", (Demande d) =>
     Proteger(d.Question, async q => Results.Json(await service.RechercherAsync(q))));
 
