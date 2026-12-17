@@ -1,3 +1,4 @@
+using Microsoft.Extensions.FileProviders;
 using TpEvals.Pipeline;
 using TpEvals.Web;
 
@@ -31,6 +32,13 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache",
 });
 
+// Les schémas et les captures du rapport, affichés par l'écran « Traces et schémas ».
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(Path.Combine(racine, "rapport")),
+    RequestPath = "/rapport",
+});
+
 app.MapGet("/api/etat", async () => Results.Json(new
 {
     generation = config.GenerationModel,
@@ -59,6 +67,8 @@ app.MapGet("/api/fiabilite", () =>
     try { return Results.Json(Fiabilite.Lire("results")); }
     catch (Exception e) when (e is FileNotFoundException or InvalidDataException) { return Erreur(404, e.Message); }
 });
+
+app.MapGet("/api/phoenix", async () => Results.Json(await LiensPhoenix.LireAsync()));
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {

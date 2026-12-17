@@ -36,7 +36,7 @@ const erreur = e => el('p', { class: 'erreur', textContent: e.message });
 
 // ---------- Navigation ----------
 
-const ecrans = ['assistant', 'recherche', 'evaluations', 'fiabilite'];
+const ecrans = ['assistant', 'recherche', 'evaluations', 'fiabilite', 'schemas'];
 
 function afficherEcran() {
   const demande = location.hash.slice(1);
@@ -49,6 +49,7 @@ function afficherEcran() {
   scrollTo(0, 0);
   if (actif === 'evaluations') chargerEvaluations();
   if (actif === 'fiabilite') chargerFiabilite();
+  if (actif === 'schemas') chargerSchemas();
   if (actif === 'assistant') $('question').focus();
   if (actif === 'recherche') $('requete').focus();
 }
@@ -456,6 +457,59 @@ function tableauControle(lignes) {
     el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Ce qui est vérifié' }),
       el('th', { scope: 'col', textContent: 'Réponses naïves' }), el('th', { scope: 'col', textContent: 'Réponses strictes' }))),
     el('tbody', {}, ...lignes.map(l => ligne('td', titresControle[l.cle] ?? l.cle, `${l.naif} sur ${l.cas}`, `${l.strict} sur ${l.cas}`))));
+}
+
+// ---------- Écran Traces et schémas ----------
+
+// Les trois cas ratés : les mêmes que dans la section 5.2 du rapport de conception.
+const diagnostics = [
+  ['c01', 'c01, v1', 'Délai pour demander un remboursement', 'Génération', 'Le bon document arrive en premier (0,742), mais le modèle répond 14 jours au lieu de 30.'],
+  ['c20', 'c20, v2', "Pause d'un an", 'Génération', "Le bon document arrive en premier (0,757), mais la consigne de santé s'applique à tort : « consultez un médecin »."],
+  ['forfait', 'Hors golden, v1', 'Comment résilier mon forfait ?', 'Recherche', "Le bon document n'arrive qu'en 5e position : l'assistant ne le lit pas et invente une procédure."],
+];
+
+// Les liens sont redemandés à chaque visite : Phoenix a pu démarrer entre-temps.
+async function chargerSchemas() {
+  if (!$('schemas').hasChildNodes()) $('schemas').replaceChildren(...vueSchemas(null));
+  let liens;
+  try { liens = await api('/api/phoenix'); } catch { liens = {}; }
+  $('schemas').replaceChildren(...vueSchemas(liens));
+}
+
+function vueSchemas(liens) {
+  const ouvrir = (url, texte, classe = 'ouvrir') => url && el('a', { class: classe, href: url, target: '_blank', rel: 'noopener', textContent: `${texte} ↗` });
+  const image = (fichier, alt, legende) => el('figure', {},
+    el('a', { href: `rapport/${fichier}`, target: '_blank', rel: 'noopener', title: 'Agrandir' }, el('img', { src: `rapport/${fichier}`, alt })),
+    el('figcaption', { textContent: legende }));
+  const titre = (texte, lien) => el('div', { class: 'titre-filtres' }, el('h2', { textContent: texte }), lien);
+  const arrete = liens && !liens.projet;
+  return [
+    arrete && el('p', { class: 'note', textContent: "Phoenix est arrêté ou ne contient pas encore nos traces : les liens sont masqués, les captures du rapport restent visibles." }),
+
+    titre("D'où vient l'erreur ?", ouvrir(liens?.projet, 'Toutes les traces dans Phoenix')),
+    el('p', { class: 'intro', textContent: "Phoenix enregistre chaque étape d'une question : l'embedding, la recherche, puis la génération. On voit ainsi laquelle a échoué, donc ce qu'il faut corriger." }),
+    el('div', { class: 'defile' }, el('table', { class: 'tableau' },
+      el('thead', {}, el('tr', {}, ...['Cas raté', 'Étape en cause', 'Ce que montre la trace', 'Phoenix'].map(t => el('th', { scope: 'col', textContent: t })))),
+      el('tbody', {}, ...diagnostics.map(([cle, cas, question, etape, constat]) => ligne('td',
+        [el('b', { textContent: cas }), el('small', { textContent: question })],
+        el('b', { textContent: etape }), constat, ouvrir(liens?.traces?.[cle], 'Voir la trace', 'trace') || '–'))))),
+    el('div', { class: 'duo figures' },
+      image('phoenix/trace-c01-v1-retrieve.png', 'Trace de c01 en v1, étape retrieve', 'c01, étape « retrieve » : le document remboursement arrive en premier.'),
+      image('phoenix/trace-c01-v1-generate.png', 'Trace de c01 en v1, étape generate', 'c01, étape « generate » : le document contient 30 et 14 jours, le modèle répond 14.')),
+
+    titre('Les deux prompts comparés dans Phoenix', ouvrir(liens?.comparaison, 'Ouvrir la comparaison')),
+    el('p', { class: 'intro', textContent: 'La réussite passe de 0,60 à 0,85, alors que le cosinus avec la réponse attendue ne bouge presque pas (0,68 puis 0,69). Le cosinus seul aurait fait croire que les deux prompts se valent.' }),
+    image('phoenix/comparaison-v1-v2.png', 'Expériences prompt-v1 et prompt-v2 côte à côte dans Phoenix', 'Phoenix affiche 0,67 pour le cosinus de v1, car il tronque la valeur.'),
+    el('p', { class: 'note' }, 'Les évaluateurs de Phoenix comparés à notre juge sont dans ', el('a', { href: '#fiabilite', textContent: "l'écran Fiabilité" }), '.'),
+
+    el('h2', { textContent: 'Ce que capte un embedding, et ce qui lui échappe' }),
+    el('p', { class: 'intro', textContent: "Les 6 paires de sens opposé obtiennent toutes un meilleur score que les 3 paires de même sens. Le cosinus aide à trouver un document, mais ne suffit pas pour vérifier une réponse. Ces paires ont été choisies pour piéger le modèle." }),
+    image('partie1/similarites.png', 'Similarité cosinus de 11 paires de phrases', '11 paires de phrases, modèle bge-m3.'),
+
+    el('h2', { textContent: 'Les documents et les questions sur une carte' }),
+    el('p', { class: 'intro', textContent: "Chaque texte est un vecteur de 1024 nombres, ramené ici à 2 axes. La carte ne garde que 18 % des différences : le document le plus proche n'y est celui que donne la recherche que pour 2 questions sur 21. La recherche utilise donc toujours les 1024 nombres." }),
+    image('palier3/carte.png', 'Carte 2D des 25 documents et des 21 questions', '25 documents et 21 questions, analyse en composantes principales.'),
+  ].filter(x => x);
 }
 
 addEventListener('hashchange', afficherEcran);
