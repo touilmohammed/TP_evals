@@ -152,10 +152,24 @@ footer { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 28px 22px; c
 .lecture { margin: 14px 0 0; max-width: 85ch; color: var(--encre); }
 .controle { max-width: 760px; }
 
+/* Traces et schémas */
+#schemas > .titre-filtres:first-child { margin-top: 8px; }
+#schemas tbody small { display: block; color: var(--discret); font-size: 14px; }
+#schemas td:last-child { white-space: nowrap; }
+.ouvrir { background: var(--encre); color: #fff; border-radius: 8px; padding: 7px 16px; font-weight: 600; font-size: 15px; text-decoration: none; }
+.ouvrir:hover { background: #21396b; }
+figure { margin: 0 0 12px; }
+figure img { display: block; width: 100%; border: 1px solid var(--trait); border-radius: 8px; background: #fff; }
+figure a { display: block; cursor: zoom-in; }
+figcaption { margin-top: 6px; font-size: 15px; color: var(--discret); }
+#schemas > figure { max-width: 940px; }
+.figures { margin-top: 20px; }
+
 @media (max-width: 820px) {
   .duo, .tableaux, .tete { grid-template-columns: minmax(0, 1fr); }
   .tete { gap: 20px; padding: 18px; }
   .barre-contenu { gap: 4px 14px; padding: 0 14px; flex-wrap: wrap; }
+  nav { flex-wrap: wrap; }
   nav a { padding: 10px 8px; }
   main { padding: 22px 14px; }
   footer { padding: 0 14px 18px; }
