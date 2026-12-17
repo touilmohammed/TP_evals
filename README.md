@@ -109,6 +109,12 @@ dotnet run --project src/Evals -- phoenix v1 v2
 
 La commande affiche le lien de la page de comparaison. Chaque lancement ajoute deux expériences au dataset `golden-cineo`.
 
+Pour confronter notre juge aux évaluateurs de Phoenix (palier 3). `GROQ_API_KEY` doit être définie, mais les réponses sont en cache : la commande ne consomme pas de quota. Phoenix n'a pas besoin d'être lancé :
+
+```bash
+dotnet run --project src/Evals -- phoenix-evals v1
+```
+
 ## Organisation du dépôt
 
 | Dossier | Contenu |

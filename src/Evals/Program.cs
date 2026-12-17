@@ -10,6 +10,7 @@ using TpEvals.Evals.Runner;
 //   dotnet run --project src/Evals -- compare v1 v2
 //   dotnet run --project src/Evals -- reliability v1 [--passes 5] [--temperature 0.7] [--all] [--no-trace]
 //   dotnet run --project src/Evals -- phoenix v1 v2
+//   dotnet run --project src/Evals -- phoenix-evals v1
 
 Console.OutputEncoding = Encoding.UTF8;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -29,6 +30,7 @@ try
         "compare" => Commands.Compare(settings, cli),
         "reliability" => await Commands.ReliabilityAsync(settings, cli, cts.Token),
         "phoenix" => await Commands.PhoenixAsync(settings, cli, cts.Token),
+        "phoenix-evals" => await Commands.PhoenixEvalsAsync(settings, cli, cts.Token),
         "help" or "--help" or "-h" => Cli.Usage(),
         _ => Cli.Usage($"commande inconnue « {cli.Command} »"),
     };
@@ -89,6 +91,7 @@ namespace TpEvals.Evals
                       --no-trace                ne pas envoyer de traces à Phoenix
                   compare [A] [B]             tableau avant / après (défaut : v1 v2)
                   phoenix [A] [B]             envoie deux runs enregistrés dans Phoenix, sous forme d'expériences (défaut : v1 v2)
+                  phoenix-evals [label]       compare les évaluateurs de Phoenix à notre juge (défaut : v1 ; 40 appels au juge)
                   reliability <label>         re-note les réponses d'un run pour mesurer la variance du juge (B6)
                       --passes N                nombre de passages (défaut 5)
                       --temperature T           température du juge (défaut : config)
@@ -243,6 +246,71 @@ namespace TpEvals.Evals
             return 0;
 
             static string Mark(CaseResult c) => c.Passed == true ? "réussi" : "raté";
+        }
+
+        // -------------------------------------------------------------------- phoenix-evals (palier 3)
+        public static async Task<int> PhoenixEvalsAsync(EvalSettings s, Cli cli, CancellationToken ct)
+        {
+            var label = cli.Positional.FirstOrDefault() ?? "v1";
+            var outDir = OutputDir(s, label);
+            var run = ResultFiles.ReadJson(ResultFiles.JsonPath(outDir, label));
+            var ourJudgeId = run.JudgeId ?? throw new InvalidDataException($"le run « {label} » n'a pas été noté par le juge.");
+
+            // On relit les notes de notre juge, sans le rappeler. Il faut qu'il ait noté tous les cas.
+            var ourCache = JudgeCache.Load(Path.Combine(outDir, "judge-cache.json"));
+            var ours = run.Cases.ToDictionary(c => c.Id, c => ourCache.AllPasses(label, c.Id, ourJudgeId, c.Answer));
+            if (ours.Where(o => o.Value.Count == 0).Select(o => o.Key).ToList() is { Count: > 0 } missing)
+            {
+                Console.Error.WriteLine($"Notre juge n'a pas noté {string.Join(", ", missing)} : lancez d'abord « reliability {label} --all --passes 2 ».");
+                return 1;
+            }
+
+            var (judge, message) = await JudgeFactory.CreateAsync(s);
+            Console.WriteLine($"Juge : {message}");
+            if (judge is null) return 1;
+
+            if (judge.Id != ourJudgeId)
+            {
+                // Avec deux modèles différents, on ne saurait pas si l'écart vient du prompt ou du modèle.
+                Console.Error.WriteLine($"Le run « {label} » a été noté par {ourJudgeId} : utilisez le même modèle (GROQ_API_KEY est-elle définie ?).");
+                return 1;
+            }
+
+            var evaluators = await PhoenixEvaluator.LoadAsync(s.Resolve("src/Evals/prompts/phoenix"));
+            var cache = JudgeCache.Load(Path.Combine(outDir, "phoenix-evals-cache.json"));
+            var items = new List<EvaluatorComparison.Item>();
+            foreach (var c in run.Cases)
+            {
+                var verdicts = new Dictionary<string, JudgeVerdict>();
+                foreach (var evaluator in evaluators)
+                {
+                    var key = $"{label}|{c.Id}|{evaluator.Name}|{judge.Id}";
+                    if (!cache.TryGet(key, c.Answer, out var verdict))
+                    {
+                        try
+                        {
+                            verdict = await judge.AskAsync(evaluator.BuildMessages(c), evaluator.Parse, ct);
+                        }
+                        catch (Exception ex) when (ex is JudgeUnavailableException or JudgeFormatException)
+                        {
+                            // Pas de rapport partiel : un taux de désaccord sur quelques cas serait trompeur.
+                            Console.Error.WriteLine($"Arrêt à {c.Id} ({evaluator.Name}) : {ex.Message}\nLes réponses obtenues sont en cache : relancez la même commande pour continuer.");
+                            return 1;
+                        }
+                        cache.Put(key, c.Answer, verdict);
+                    }
+                    verdicts[evaluator.Name] = verdict;
+                }
+                var item = new EvaluatorComparison.Item(c, ours[c.Id], verdicts["hallucination"], verdicts["correctness"], run.JudgePassScore);
+                items.Add(item);
+                Console.WriteLine($"  {c.Id} notre juge {(item.OursPassed ? "réussi" : "raté"),-6} Phoenix {(item.PhoenixPassed ? "réussi" : "raté"),-6} {(item.Agree ? "" : "<- désaccord")}");
+            }
+
+            var report = EvaluatorComparison.Report(label, ourJudgeId, judge.Id, items);
+            var path = Path.Combine(outDir, $"phoenix-evals-{label}.md");
+            await File.WriteAllTextAsync(path, report, ct);
+            Console.WriteLine($"\n{report}\nÉcrit : {path}");
+            return 0;
         }
 
         // -------------------------------------------------------------------- reliability (B6)

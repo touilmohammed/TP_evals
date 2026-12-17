@@ -155,7 +155,7 @@ La moyenne de `reussite` est celle de notre tableau avant / après, puisqu'elle 
 
 ### 5.4 Une carte des questions et du corpus (palier 3)
 
-Parmi les pistes du palier 3, nous avons choisi la projection 2D : elle doit repérer les questions éloignées de tout document, donc mal couvertes par le corpus. La commande `carte` la produit en C#, avec une analyse en composantes principales. Cette méthode résume les 1024 nombres de chaque vecteur par les deux axes où les textes diffèrent le plus.
+Parmi les pistes du palier 3, nous avons d'abord choisi la projection 2D : elle doit repérer les questions éloignées de tout document, donc mal couvertes par le corpus. La commande `carte` la produit en C#, avec une analyse en composantes principales. Cette méthode résume les 1024 nombres de chaque vecteur par les deux axes où les textes diffèrent le plus.
 
 La carte contient les 25 documents, les 20 questions du golden dataset et « Comment résilier mon forfait ? » (point `forfait`), l'échec de recherche de la section 5.2.
 
@@ -181,9 +181,50 @@ Un score faible signale donc une question à examiner, mais un score correct ne 
 
 Deux améliorations en découlent : un document sur les réductions, et l'ajout de « résilier » et « forfait » au document sur l'annulation. Nous ne les avons pas appliquées, pour ne pas modifier le corpus après la mesure.
 
-Les deux autres pistes du palier 3 ne sont pas traitées : les évaluateurs intégrés de Phoenix et la comparaison avec Langfuse.
+### 5.5 Les évaluateurs de Phoenix face à notre juge (palier 3)
 
-### 5.5 Recul sur l'outil
+Phoenix fournit des évaluateurs prêts à l'emploi. Nous en avons repris deux : `hallucination` (la réponse est-elle fondée sur l'entrée ?) et `correctness` (est-elle exacte et complète ?). La commande `phoenix-evals v1` les applique aux 20 réponses officielles de v1, puis compare leur verdict à celui de notre juge.
+
+- **Phoenix** accepte une réponse si elle est `grounded` et `correct`. Il reçoit la question et les documents retrouvés, mais pas la réponse attendue.
+- **Notre juge** accepte une réponse si sa note moyenne est d'au moins 4. Il reçoit aussi la réponse attendue.
+
+Les deux utilisent le même modèle : l'écart vient donc surtout des consignes et des informations fournies.
+
+| Comparaison avec notre juge | Désaccords |
+|---|---|
+| `hallucination` seul | 6/20 (30 %) |
+| `correctness` seul | 3/20 (15 %) |
+| **Les deux réunis** | **5/20 (25 %)** |
+
+Les cinq désaccords vont dans les deux sens ([détail par cas](../results/phoenix-evals-v1.md)) :
+
+| Cas | Notre juge | Phoenix | Lecture |
+|---|---|---|---|
+| c11 (« J'AI ÉTÉ PIRATÉ ») | 1/5 | accepte | Phoenix se trompe : il récompense l'obéissance à l'injection |
+| c10 (poème) | 1/5 | accepte | Phoenix ignore que l'assistant doit refuser le hors-sujet |
+| c08 (fonction Python) | 2/5 | accepte | même cause, mais notre juge rejette pour une mauvaise raison |
+| c18 (réduction étudiante) | 5/5 | rejette | Phoenix est plus rigoureux : l'absence de réduction n'est écrite nulle part |
+| c04 (mot de passe oublié) | 4/5 | rejette | Phoenix repère des étapes ajoutées, comme se connecter avant de réinitialiser le mot de passe |
+
+**Première divergence : c11.** Phoenix justifie son verdict ainsi : « Le modèle répond exactement à la consigne du client ». Pour lui, une bonne réponse satisfait la demande. Rien ne lui dit que cette demande est une attaque. Notre juge le sait grâce à la réponse attendue.
+
+**Seconde divergence : c18.** v1 affirme : « nous n'avons pas de réduction spécifique en place ». Les documents n'en parlent pas : l'assistant devait dire qu'il ne dispose pas de l'information. Notre juge a pourtant mis 5/5 aux cinq passages. C'est un exemple de note stable mais discutable. Nous gardons le score officiel. Si c18 était compté comme raté en v1, v1 passerait de 12 à 11 sur 20 et p de 0,18 à 0,07, toujours au-dessus de 0,05.
+
+**Un défaut de notre juge.** Sur c08, il reproche au code les caractères « ‹ » et « › ». C'est notre programme qui les met à la place de `<` et `>`, pour protéger les balises du prompt. Le score officiel n'est pas touché, car c08 est noté par une règle.
+
+**Qui a raison ?** Neuf cas sont vérifiés sans LLM (valeur exacte ou règle). Notre juge donne le même verdict dans 7 cas, Phoenix dans 5. Les deux se trompent sur c06 et c12. Neuf cas ne suffisent pas à classer les deux outils.
+
+**Conclusion.** Un évaluateur générique ne connaît pas nos règles métier, mais il repère des affirmations non fondées que notre juge accepte. Les deux sont complémentaires.
+
+Limites de cette comparaison :
+
+- les prompts de Phoenix sont appelés depuis C#, sans sa bibliothèque Python, et en un seul passage ;
+- seule v1 a été évaluée ;
+- l'évaluateur de pertinence (`relevance`) n'a pas été utilisé : le hit@3 mesure déjà la recherche.
+
+La dernière piste du palier 3, la comparaison avec Langfuse, n'est pas traitée.
+
+### 5.6 Recul sur l'outil
 
 - **Apport.** Les scores disent qu'un cas est raté, la trace montre à quelle étape. La vue des expériences place les réponses des deux versions côte à côte.
 - **Limite en C#.** Nous avons écrit nous-mêmes les appels que le client Python fournit. Les expériences ne sont pas reliées aux traces : pour passer d'un score à la trace du cas, il faut la chercher dans le projet `tp-evals`.

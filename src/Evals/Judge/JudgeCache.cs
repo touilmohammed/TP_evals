@@ -61,6 +61,14 @@ public sealed class JudgeCache
         return false;
     }
 
+    /// <summary>Tous les passages déjà notés d'une réponse, dans l'ordre.</summary>
+    public List<JudgeVerdict> AllPasses(string version, string caseId, string judgeId, string answer)
+    {
+        var verdicts = new List<JudgeVerdict>();
+        while (TryGet(Key(version, caseId, verdicts.Count + 1, judgeId), answer, out var verdict)) verdicts.Add(verdict);
+        return verdicts;
+    }
+
     /// <summary>Ajoute une note et réécrit le fichier tout de suite : un run interrompu ne perd rien.</summary>
     public void Put(string key, string answer, JudgeVerdict verdict)
     {

@@ -40,13 +40,18 @@ public sealed class LlmJudge : IJudge
         _log = log ?? (_ => { });
     }
 
-    public async Task<JudgeVerdict> EvaluateAsync(JudgeInput input, CancellationToken ct = default)
+    public Task<JudgeVerdict> EvaluateAsync(JudgeInput input, CancellationToken ct = default) =>
+        AskAsync(
+            [
+                new(ChatRole.System, _systemPrompt),
+                new(ChatRole.User, BuildUserMessage(input, _options.MaxContextCharsPerChunk)),
+            ],
+            JudgeResponseParser.Parse, ct);
+
+    /// <summary>Envoie un prompt d'évaluation au modèle, avec les réessais, et lit sa réponse avec <paramref name="parse"/>.</summary>
+    public async Task<JudgeVerdict> AskAsync(
+        IReadOnlyList<ChatMessage> messages, Func<string?, JudgeVerdict> parse, CancellationToken ct = default)
     {
-        var messages = new List<ChatMessage>
-        {
-            new(ChatRole.System, _systemPrompt),
-            new(ChatRole.User, BuildUserMessage(input, _options.MaxContextCharsPerChunk)),
-        };
         var chatOptions = new ChatOptions
         {
             Temperature = (float)_options.Temperature,
@@ -61,7 +66,7 @@ public sealed class LlmJudge : IJudge
             try
             {
                 var response = await _chat.GetResponseAsync(messages, chatOptions, ct);
-                return JudgeResponseParser.Parse(response.Text);
+                return parse(response.Text);
             }
             catch (JudgeFormatException ex)
             {

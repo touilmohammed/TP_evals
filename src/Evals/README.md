@@ -35,6 +35,9 @@ dotnet run --project src/Evals -- compare v1 v2
 # Même comparaison dans Phoenix : crée le dataset golden-cineo et une expérience par version
 dotnet run --project src/Evals -- phoenix v1 v2
 
+# Évaluateurs de Phoenix (hallucination et correctness) confrontés à notre juge : 40 appels, puis cache
+dotnet run --project src/Evals -- phoenix-evals v1
+
 # Fiabilité du juge (B6) : re-note 5 fois les mêmes réponses d'un run, sans rappeler l'assistant
 dotnet run --project src/Evals -- reliability v1 --passes 5
 dotnet run --project src/Evals -- reliability v1 --passes 5 --temperature 0.7
@@ -55,6 +58,8 @@ Options de `run` : `--passes N` (passages du juge, défaut 5), `--only c01,c05` 
 | `summary-<version>.md` | score moyen et taux de réussite par catégorie et par métrique, recherche et citation |
 | `judge-reliability-<version>.md` | variance des notes du juge sur les passages (B6) |
 | `comparison-v1-v2.md` | tableau avant / après, détail par cas, test de McNemar, contrôle de l'expérience |
+| `phoenix-evals-<version>.md` | désaccords entre notre juge et les évaluateurs de Phoenix |
+| `phoenix-evals-cache.json` | réponses de ces évaluateurs : une commande interrompue reprend où elle s'est arrêtée |
 | `judge-cache.json` | notes du juge : un deuxième run ne rappelle pas l'API |
 
 Les runs du faux assistant vont dans `results/fake/`, avec le préfixe `fake-` : ils valident le runner, ils ne mesurent pas le système.

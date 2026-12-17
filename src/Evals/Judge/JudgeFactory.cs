@@ -11,7 +11,7 @@ namespace TpEvals.Evals.Judge;
 public static class JudgeFactory
 {
     /// <summary>Renvoie le juge, ou null avec la raison si aucun juge n'est utilisable.</summary>
-    public static async Task<(IJudge? Judge, string Message)> CreateAsync(EvalSettings s, double? temperature = null)
+    public static async Task<(LlmJudge? Judge, string Message)> CreateAsync(EvalSettings s, double? temperature = null)
     {
         var requested = s.Judge.Provider.Trim().ToLowerInvariant();
         if (requested == "none") return (null, "juge désactivé (Judge:Provider = none)");
