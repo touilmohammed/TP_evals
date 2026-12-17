@@ -54,6 +54,12 @@ app.MapGet("/api/evaluations", () =>
     catch (FileNotFoundException e) { return Erreur(404, e.Message); }
 });
 
+app.MapGet("/api/fiabilite", () =>
+{
+    try { return Results.Json(Fiabilite.Lire("results")); }
+    catch (Exception e) when (e is FileNotFoundException or InvalidDataException) { return Erreur(404, e.Message); }
+});
+
 app.Lifetime.ApplicationStarted.Register(() =>
 {
     Console.WriteLine($"Interface Cinéo : {adresse}\nCtrl+C pour arrêter.");

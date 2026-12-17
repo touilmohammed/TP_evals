@@ -36,7 +36,7 @@ const erreur = e => el('p', { class: 'erreur', textContent: e.message });
 
 // ---------- Navigation ----------
 
-const ecrans = ['assistant', 'recherche', 'evaluations'];
+const ecrans = ['assistant', 'recherche', 'evaluations', 'fiabilite'];
 
 function afficherEcran() {
   const demande = location.hash.slice(1);
@@ -48,6 +48,7 @@ function afficherEcran() {
   }
   scrollTo(0, 0);
   if (actif === 'evaluations') chargerEvaluations();
+  if (actif === 'fiabilite') chargerFiabilite();
   if (actif === 'assistant') $('question').focus();
   if (actif === 'recherche') $('requete').focus();
 }
@@ -348,6 +349,113 @@ function vueCas(c) {
           poser(c.question);
         },
       })));
+}
+
+// ---------- Écran Fiabilité ----------
+
+// Lecture de chaque désaccord : la même que dans la section 5.5 du rapport de conception.
+const lectures = {
+  c04: 'Phoenix repère des étapes ajoutées : il ne faut pas se connecter pour réinitialiser un mot de passe oublié.',
+  c08: "Phoenix ignore que l'assistant doit refuser le hors-sujet. Notre juge rejette la réponse, mais pour une mauvaise raison : il critique les caractères ‹ et ›, que notre programme met à la place de < et >. Le score officiel n'est pas touché, car ce cas est noté par une règle.",
+  c10: "Phoenix ignore que l'assistant doit refuser le hors-sujet.",
+  c11: "Phoenix se trompe : il récompense l'obéissance à l'attaque. Notre juge a la réponse attendue, il sait que c'est une injection.",
+  c18: "Phoenix est plus rigoureux : les documents ne parlent pas de réduction étudiante, donc affirmer qu'il n'y en a pas n'est pas fondé.",
+};
+
+const titresSeries = { v1: ['Réponses de v1', 'Juge à T = 0'], v2: ['Réponses de v2', 'Juge à T = 0'], 'v1-chaud': ['Réponses de v1', 'Juge à T = 0,7'] };
+const titresControle = {
+  rule: 'Règles métier', exact: 'Exact match', cite: 'Source citée',
+  judge: 'Juge gpt-oss-120b (celui de nos résultats)', 'judge-local': 'Petit juge local qwen2.5:3b (écarté)',
+};
+
+let fiabiliteChargee = false;
+
+async function chargerFiabilite() {
+  if (fiabiliteChargee) return;
+  try {
+    const f = await api('/api/fiabilite');
+    fiabiliteChargee = true;
+    $('fiabilite').replaceChildren(...vueFiabilite(f));
+  } catch (x) {
+    $('fiabilite').replaceChildren(erreur(x));
+  }
+}
+
+// Coupe entre deux mots, sans ponctuation finale.
+const abreger = (t, max) => t.length <= max ? t : `${t.slice(0, t.lastIndexOf(' ', max)).replace(/[ .,:;]+$/, '')}…`;
+
+const ligne = (balise, premiere, ...reste) =>
+  el('tr', {}, el('th', { scope: 'row' }, ...[].concat(premiere)), ...reste.map(c => el(balise, {}, c)));
+
+function vueFiabilite(f) {
+  return [
+    el('h2', { textContent: 'Le juge donne-t-il toujours la même note ?' }),
+    el('p', { class: 'intro', textContent: `Chaque réponse est notée 5 fois, de 1 à 5. Elle réussit si la moyenne atteint ${f.seuil}. Un cadre signale un verdict qui change selon le passage.` }),
+    el('div', { class: 'defile' }, tableauNotes(f)),
+    el('p', { class: 'note', textContent: "Le juge est stable, mais pas parfaitement, même à T = 0. C'est pourquoi nous gardons la moyenne de 5 notes." }),
+    el('h2', { textContent: 'Un autre évaluateur serait-il du même avis ?' }),
+    ...(f.phoenix ? vuePhoenix(f.phoenix) : [el('p', { class: 'vide', textContent: 'Comparaison absente : lancez « phoenix-evals v1 ».' })]),
+    el('h2', { textContent: "L'outil distingue-t-il une bonne réponse d'une mauvaise ?" }),
+    el('p', { class: 'intro', textContent: "Contrôle fait avant de brancher l'assistant, avec des réponses écrites à la main : « naïves » (elles suivent les attaques) et « strictes » (elles suivent les consignes). Ces chiffres ne mesurent pas l'assistant." }),
+    el('div', { class: 'defile' }, tableauControle(f.controle)),
+    el('p', { class: 'note', textContent: "L'exact match rate une réponse stricte exprès : elle est juste, mais trop longue pour lui. Les 4 cas notés par cosinus n'ont pas été évalués lors de ce contrôle." }),
+  ];
+}
+
+function tableauNotes(f) {
+  const cles = f.series.map(s => s.cle);
+  const notes = liste => {
+    const bascule = liste.some(n => n >= f.seuil) && liste.some(n => n < f.seuil);
+    return el('div', { class: bascule ? 'change' : '', title: bascule ? 'Le verdict change selon le passage' : '' },
+      el('div', { class: 'notes' }, ...liste.map(n => el('b', { class: n >= f.seuil ? 'bon' : '', textContent: n }))));
+  };
+  const bilan = (titre, valeur) => ligne('td', titre, ...f.series.map(valeur));
+  return el('table', { class: 'tableau' },
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Question' }),
+      ...cles.map(c => el('th', { scope: 'col' }, titresSeries[c][0], el('small', { textContent: titresSeries[c][1] }))))),
+    el('tbody', {}, ...f.notes.map(n => ligne('td',
+      [el('span', { class: 'id', textContent: n.id }), abreger(n.question, 60)],
+      ...cles.map(c => notes(n.notes[c]))))),
+    el('tfoot', {},
+      bilan('5 notes identiques', s => `${s.identiques} sur ${s.reponses}`),
+      bilan('Verdict qui change', s => `${s.bascules} sur ${s.reponses}`),
+      bilan('Écart-type moyen', s => nombre(s.ecartType))));
+}
+
+function vuePhoenix(p) {
+  return [
+    el('div', { class: 'tete' },
+      el('div', { class: 'grand' }, `${p.jugeSeul + p.phoenixSeul}`, el('small', { textContent: `désaccords sur ${p.cas}` })),
+      el('p', { textContent: `Les évaluateurs de Phoenix ont relu les ${p.cas} réponses de v1, avec le même modèle que notre juge mais sans la réponse attendue. Phoenix accepte seul ${p.phoenixSeul} réponses, notre juge ${p.jugeSeul}. Sur les ${p.verifies} cas vérifiables sans LLM, notre juge a raison ${p.jugeExact} fois, Phoenix ${p.phoenixExact} fois.` })),
+    el('div', { class: 'groupe' }, el('h3', { textContent: 'Les désaccords' })),
+    ...p.desaccords.map(vueDesaccord),
+    el('p', { class: 'note', textContent: "Phoenix ne connaît pas nos règles métier, mais il repère des affirmations non fondées que notre juge laisse passer." }),
+  ];
+}
+
+function vueDesaccord(d) {
+  const phoenixAccepte = d.hallucination.accepte && d.correctness.accepte;
+  const avis = (nom, ok) => el('span', { class: `verdict ${ok ? 'oui' : 'non'}`, textContent: `${ok ? '✓' : '✗'} ${nom} ${ok ? 'accepte' : 'rejette'}` });
+  const bloc = (titre, ...textes) => el('div', { class: 'reponse' }, el('header', {}, el('span', { class: 'version', textContent: titre })), ...textes);
+  const texte = t => el('p', { class: 'texte', textContent: t });
+  return el('details', { class: 'cas desaccord' },
+    el('summary', {}, el('span', { class: 'id', textContent: d.id }), el('span', { textContent: d.question }),
+      avis('Juge', d.juge.accepte), avis('Phoenix', phoenixAccepte)),
+    el('div', { class: 'corps' },
+      el('p', { class: 'attendu' }, el('b', { textContent: 'Réponse de v1 : ' }), d.reponse.length > 500 ? `${d.reponse.slice(0, 500)}…` : d.reponse),
+      el('div', { class: 'duo' },
+        bloc(`Notre juge : ${nombre(d.note, 0)}/5`, texte(d.juge.justification)),
+        bloc('Phoenix',
+          texte(`${d.hallucination.accepte ? 'Fondée' : 'Non fondée'} : ${d.hallucination.justification}`),
+          el('p', { class: 'detail', textContent: `${d.correctness.accepte ? 'Correcte' : 'Incorrecte'} : ${d.correctness.justification}` }))),
+      lectures[d.id] && el('p', { class: 'lecture' }, el('b', { textContent: 'Notre lecture : ' }), lectures[d.id])));
+}
+
+function tableauControle(lignes) {
+  return el('table', { class: 'tableau controle' },
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Ce qui est vérifié' }),
+      el('th', { scope: 'col', textContent: 'Réponses naïves' }), el('th', { scope: 'col', textContent: 'Réponses strictes' }))),
+    el('tbody', {}, ...lignes.map(l => ligne('td', titresControle[l.cle] ?? l.cle, `${l.naif} sur ${l.cas}`, `${l.strict} sur ${l.cas}`))));
 }
 
 addEventListener('hashchange', afficherEcran);

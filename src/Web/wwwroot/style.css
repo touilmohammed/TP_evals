@@ -133,6 +133,25 @@ footer { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 28px 22px; c
 .rejouer { margin-top: 14px; border: 1px solid var(--trait); background: none; border-radius: 8px; padding: 6px 14px; font-size: 15px; }
 .rejouer:hover { background: var(--doux); }
 
+/* Fiabilité */
+#fiabilite > h2:first-child { margin-top: 8px; }
+.intro { max-width: 80ch; margin: 0 0 16px; }
+.tableau { width: 100%; border-collapse: collapse; background: var(--carte); border: 1px solid var(--trait); }
+.tableau th, .tableau td { text-align: left; padding: 10px 16px; border-top: 1px solid var(--trait); vertical-align: middle; }
+.tableau thead th { color: var(--encre); background: var(--doux); border: 0; line-height: 1.35; }
+.tableau thead small { display: block; font-weight: 400; color: var(--discret); font-size: 14px; }
+.tableau tbody th { font-weight: 400; }
+.tableau tfoot td, .tableau tfoot th { font-weight: 600; color: var(--encre); }
+.tableau .id { color: var(--discret); margin-right: 10px; }
+.defile { overflow-x: auto; }
+.notes { display: flex; gap: 4px; }
+.notes b { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; font-size: 15px; background: var(--non-fond); color: var(--non); }
+.notes b.bon { background: #dcefe5; color: var(--ok); }
+.change .notes { outline: 2px solid var(--encre); outline-offset: 3px; border-radius: 5px; width: max-content; }
+.desaccord > summary { grid-template-columns: 42px minmax(0, 1fr) 150px 150px; }
+.lecture { margin: 14px 0 0; max-width: 85ch; color: var(--encre); }
+.controle { max-width: 760px; }
+
 @media (max-width: 820px) {
   .duo, .tableaux, .tete { grid-template-columns: minmax(0, 1fr); }
   .tete { gap: 20px; padding: 18px; }
